@@ -68,6 +68,12 @@ func TestFingerprints(t *testing.T) {
 	if append(l, "ABC").Check() == nil {
 		t.Fatal("short fingerprint accepted")
 	}
+	var f Features
+	f.Set("sales, payroll")
+	f.Set("stock")
+	if f.String() != "sales,payroll,stock" {
+		t.Fatalf("features %q", f)
+	}
 }
 
 func TestForPlan(t *testing.T) {

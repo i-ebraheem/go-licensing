@@ -102,6 +102,15 @@ func (l Fingerprints) Check() error {
 	return nil
 }
 
+// Features is a flag.Value for Payload.Features: the flag may be repeated or
+// hold several separated by commas.
+type Features []string
+
+func (l *Features) String() string { return strings.Join(*l, ",") }
+
+// Set adds the features in v.
+func (l *Features) Set(v string) error { return (*Fingerprints)(l).Set(v) }
+
 // CheckDate checks the YYYY-MM-DD value of the flag called name.
 func CheckDate(name, v string, required bool) error {
 	if v == "" {
