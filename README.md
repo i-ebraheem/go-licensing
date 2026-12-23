@@ -45,7 +45,7 @@ manager, err := licensing.NewManager(licensing.Options{
 
 **Never change `Name`, `Format`, `SignContext` or the salts once you have customers.** Every licence, fingerprint or trial record made with the old values would stop being valid. Pin them with a test on a stored licence file.
 
-Keep the public key in a variable of your own package, so that builds can set it with `-ldflags "-X yourapp/license.PublicKey=..."`, and pass it in `Options.Keys`. When it is empty (development builds) licensing is off. A malformed key is an error: do not start then.
+Keep the public key in a variable of your own package, so that builds can set it with `-ldflags "-X yourapp/license.PublicKey=..."`, and pass it in `Options.Keys`. When it is empty (development builds) licensing is off. A malformed key is an error: do not start then. So is a `BuildDate` that is not empty or `YYYY-MM-DD`, so check it in your build script.
 
 ## States
 
