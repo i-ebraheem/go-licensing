@@ -49,6 +49,17 @@ type Status struct {
 	BuildDate    string `json:"build_date,omitempty"`
 }
 
+// HasFeature reports whether a feature is available. Without a licence in effect
+// (development build, trial) every feature is; with one, those it includes, also
+// after it expires. It says nothing about ReadOnly: check that too.
+func (st Status) HasFeature(name string) bool {
+	switch st.State {
+	case StateLicensed, StateExpired, StateSupportExpired:
+		return st.License != nil && st.License.HasFeature(name)
+	}
+	return true
+}
+
 // Input collects everything Evaluate needs, so it stays a pure function.
 type Input struct {
 	Enabled    bool

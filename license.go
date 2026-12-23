@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -28,6 +29,7 @@ type Payload struct {
 	Fingerprints []string  `json:"fingerprints,omitempty"` // empty = not bound to a machine
 	Clients      int       `json:"clients,omitempty"`      // client PCs the licence allows
 	Notes        string    `json:"notes,omitempty"`
+	Features     []string  `json:"features,omitempty"` // what was sold; empty = everything
 }
 
 // File is the on-disk licence: base64 payload JSON plus a base64 Ed25519
@@ -101,6 +103,13 @@ func (p *Payload) MatchesMachine(fp string) bool {
 	return false
 }
 
+// HasFeature reports whether the licence includes a feature. A licence without
+// a list includes everything, so licences sold before features existed keep all
+// of them.
+func (p *Payload) HasFeature(name string) bool {
+	return len(p.Features) == 0 || slices.Contains(p.Features, name)
+}
+
 // Validate checks the payload fields a licence of this product needs.
 func (pr *Product) Validate(p *Payload) error {
 	if p.Product != pr.cfg.Name {
@@ -115,6 +124,11 @@ func (pr *Product) Validate(p *Payload) error {
 	if p.ExpiresAt != "" {
 		if _, err := time.Parse(DateLayout, p.ExpiresAt); err != nil {
 			return fmt.Errorf("%w: expires_at must be YYYY-MM-DD", ErrMalformed)
+		}
+	}
+	for _, f := range p.Features {
+		if f == "" || f != strings.TrimSpace(f) {
+			return fmt.Errorf("%w: feature %q is blank or has spaces around it", ErrMalformed, f)
 		}
 	}
 	if pr.cfg.RequireMachine {
