@@ -1,0 +1,122 @@
+@ seller/seller.go
+1-20 | The seller's side of the counter | This package is for your own tool, the one that makes licences. It must never be part of the app customers get. It imports the main package through its full address.
+21-41 | Make a signing key | Creates a random key and writes its 32-byte seed to a file as one line of text. ||go `os.O_EXCL` means "fail if the file exists". `0o600` means only the owner can read or write it. ||why Overwriting a signing key would be a disaster. You could never again sign licences that existing apps accept.
+42-54 | Read it back | Decodes the line and checks the length. The full private key is rebuilt from the seed.
+55-59 | The half you can share | The public key as text. This is what gets built into the app. ||go `x.(ed25519.PublicKey)` is a type assertion: "I know this value is really a public key, treat it as one".
+60-69 | One secret from another | Makes a second secret, for example a database key, out of the signing key and a label. Different labels give unrelated secrets. ||why The seller only has one file to back up. It also means a new signing key gives a new database key, so the old one still matters.
+70-76 | Licence numbers | A prefix, today's date and six random characters, such as `MA-20260101-A1B2C3`. ||go `%X` prints bytes as upper-case hexadecimal, two characters per byte.
+77-103 | Reading fingerprints from the command line | Lets a tool accept `-fingerprint A,B` or the flag repeated. `Set` collects them and `Check` complains about bad ones. ||go Any type with `String` and `Set` methods works with Go's `flag` package.
+104-112 | The same for features | `Features` borrows the code above by converting itself to `Fingerprints` first. No need to write it twice.
+113-126 | Check a date flag | A blank date is only an error when it is required. Messages name the flag, so the person typing knows what to fix.
+127-149 | Plans become dates | `monthly` and `annual` get an expiry date. `lifetime` never expires but only covers app versions released up to its date. ||why This one function decides what each plan means. The command-line tool and the online server both use it, so they always agree. ||go An empty `case "lifetime":` does nothing. Go doesn't fall through to the next case, unlike C or JavaScript.
+150-166 | Would it work today? | Lets the seller check a licence before sending it. With no fingerprint given, it pretends to be the licence's own machine.
+@ online/online.go
+1-15 | The app asks for a licence | Instead of emailing a file, the customer types a code and the app fetches the licence. This package is the app's half of that conversation.
+16-33 | Two kinds of bad news | `ErrOffline`: nobody answered, so keep the current licence. `ServerError`: the server answered and said no, with a reason. ||go Any type with an `Error() string` method is an error. That is how `ServerError` can carry extra fields. ||why An internet problem must never lock out a paying customer.
+34-41 | Client | Where the server is and who is asking. An empty address behaves like being offline.
+42-53 | Two questions | `Activate`: "here is my code, give me a licence". `Renew`: "I'm already registered, what is my current licence?" Both leave the checking to `Manager.Activate`. ||why The answer is just text until its signature is verified. Even a fake server can't hand out a working licence.
+54-71 | Build the request | Adds the fingerprint and version, turns it into JSON and prepares an HTTP POST with a 20-second limit. ||go A `context` carries a deadline through all the calls. `defer cancel()` cleans up its timer.
+72-89 | Read the answer | No connection, or an answer that isn't JSON, counts as offline. A proper refusal becomes a `ServerError`. Otherwise you get the licence text. ||why `io.LimitReader` stops reading after 64 KiB, so a broken server can't fill the app's memory.
+@ internal/filelock/filelock.go
+1-19 | One at a time, please | Holds a lock on a file, so two programs can't edit the same list together. It returns a function that lets go. If the program crashes, the operating system releases it. ||go Code under a folder called `internal` can only be imported from inside this module.
+@ internal/filelock/lock_unix.go
+1-18 | Linux and macOS | Uses the system call `flock`. If a signal interrupts the wait (`EINTR`), it simply tries again.
+@ internal/filelock/lock_windows.go
+1-15 | Windows: find the functions | Go's standard library doesn't offer Windows file locks directly, so these lines look them up in `kernel32.dll`.
+16-28 | Lock and unlock | Locks one byte at the start of the file. By agreement, whoever holds that byte holds the lock. `r == 0` is how Windows reports failure.
+@ internal/filelock/lock_other.go
+1-12 | No lock available | On other systems it returns an error rather than pretending. ||why Pretending to lock would lose customers' data now and then. An honest error is noticed at once.
+@ server/registry.go
+1-15 | The seller's customer list | A simple JSON file instead of a database. For a small seller that is enough, and you can open it in any editor.
+16-33 | One customer | Their code, plan, paid-until date, how many computers they may use and which ones they have used so far. `Notes` stays with the seller. ||go `omitzero` leaves a time out of the JSON when it was never set.
+34-47 | Find by code | Cleans up the code the way fingerprints are cleaned, so lower-case letters and spaces are fine. A blank code never matches. ||go The list holds pointers (`[]*Customer`), so changing what you found changes the list itself.
+48-57 | Find by licence number | The same idea, but an exact match. Blank never matches here either.
+58-65 | Make an activation code | Ten random bytes become 16 characters in groups of four. That is 80 random bits, far too many to guess.
+66-69 | Registry: just a path | The path to the file. All the care is in the two functions below.
+70-93 | Load the list | A missing file means no customers yet. A damaged file is an error, and so is an empty (`null`) entry. ||why If a damaged file counted as empty, the next save would wipe out your customers.
+94-114 | Edit safely | Take the lock, load, change, save, release. If the change fails, nothing is saved. ||why The server may be registering a computer at the same moment you record a payment. The lock makes sure both survive.
+115-140 | Save without a half-written file | Write a temporary file, make sure it reached the disk, then rename it over the old one. If anything fails, the temporary file is removed. ||why Renaming swaps the whole file in one step. A power cut leaves either the old list or the new one, never half of each.
+@ server/server.go
+1-21 | The seller's licence server | A small web server you run. It answers with ordinary signed licence files, so the app checks them exactly like emailed ones.
+22-38 | Every way to say no | Each reason has a short code and an HTTP status number. The comments explain when it happens. ||go A `map` looks things up: give it a `Reason`, get a number.
+39-49 | The same, for people | English text for each reason. An app in another language can supply its own.
+50-56 | Slow down guessing | Ten wrong codes in ten minutes, then that address has to wait. The comment is honest: codes can't be guessed anyway, this just keeps the noise down.
+57-77 | Server settings | What to sign with, where the customer list is, and optional hooks for messages, logs and time. `fails` counts wrong tries per address. ||why The comment says to use a separate key here. This machine is on the internet, so your main key shouldn't be on it.
+78-90 | Three addresses | `health` for monitoring, `activate` and `renew` for apps. ||go Since Go 1.22, a route can include the method, as in `"POST /v1/renew"`.
+91-102 | The request, and refusals as errors | `request` is what the app sends. `refusal` turns a `Reason` into an error, so it can travel out of the `Edit` function below.
+103-115 | answer, part 1: at the door | Reads at most 4 KiB, checks the fingerprint, and turns away addresses with too many failures.
+116-131 | answer, part 2: inside the lock | Finds the customer, registers the computer and notes the time. `c = *found` copies the customer, so it can be used after the lock is released. ||why All of this happens inside `Edit`. Two computers can't take the last free place at the same time.
+132-143 | answer, part 3: when it's a no | A refusal goes back with its reason, and unknown codes count as failures. Any other error is written to the log, and the customer only sees a general message. ||why Internal details such as file names belong in the log, not on a customer's screen.
+144-157 | answer, part 4: here you go | Signs a fresh licence, writes one log line and sends it. If signing fails, the computer stays registered, so trying again works. ||go `%.40q` prints at most 40 characters in quotes. A strange version text can't mess up the log.
+158-174 | May this computer have it? | Suspended customers are refused. A known computer is always fine. A new one can only join with the code, and only while there is room. ||why Reinstalling the app on the same PC doesn't use up another place.
+175-183 | Sign with the shared rules | Uses `seller.ForPlan`, the same function the command-line tool uses. The two can't drift apart.
+184-207 | Small helpers | Send a refusal, write to the log if there is one, and get the time. Each has a sensible default when a setting is empty.
+208-215 | Is this address blocked? | Yes, if it has ten failures and the ten minutes aren't over.
+216-238 | Count a failure | Starts a new count, or adds one. When there are more than 10,000 addresses, old counts are thrown away so memory doesn't keep growing.
+239-252 | Who is really asking? | Behind a proxy, every request seems to come from the server itself. Only then is the `X-Forwarded-For` header used, and only its last entry. ||why Anyone can send that header. Trusting it from strangers would let them dodge the limit by inventing addresses.
+253-258 | Send JSON | Sets the content type and status, then writes the value. The final error is ignored, because there's nobody left to tell.
+@ example_test.go
+1-11 | An example that can't go stale | This file is documentation that also runs as a test. ||go Files ending in `_test.go` are only used by `go test`. The package name `licensing_test` means it sees only the public parts, like a real user.
+12-29 | The seller signs | Describe a product, make a key, sign a licence. This is the seller's whole job in 15 lines.
+30-40 | The app checks | First with only a trial, then with a licence. ||go The `// Output:` comment is compared with what was printed. If they differ, the test fails.
+@ licensing_test.go
+1-13 | Tools for testing | The same imports as real code, plus Go's `testing` package. No extra test library is needed.
+14-26 | Two example products | `app` accepts any licence. `bound` is the same product but insists on a named computer. ||go Because this file is in the same package, it can test private parts too.
+27-52 | Small helpers | `key(1)` always gives the same key, so tests repeat exactly. `rawFile` signs without the safety checks, to create files that `Sign` would refuse.
+53-74 | A half-filled Config must panic | Empties each field in turn and checks that `New` stops and names the field. ||go `recover()` inside a `defer` catches a panic. Tests like this are one of the few places you will see it.
+75-94 | Good keys and bad keys | A correct licence passes, also when the right key is second in the list. A wrong key, no key and a cut-off key all fail.
+95-111 | Change one word and it breaks | Swaps the company name inside a signed file and expects `ErrSignature`. Then it feeds in junk. You did the first part yourself in the tamper lab.
+112-137 | Licences don't cross products | Four files that each borrow some of another product's values. Every one is refused, for a specific reason. ||go A list of cases and one loop is called a table test. You will see this shape in most Go projects.
+138-160 | Sign refuses bad input | A bad date, no company, no fingerprint: each is caught before a file is ever made.
+161-178 | Tidy storage, no side effects | A sloppy fingerprint is stored neatly, and the caller's own list is left unchanged.
+179-200 | When a computer is required | The same unbound file is fine for one product and refused by the other. `Evaluate` refuses it too, in case someone skipped `Verify`.
+201-217 | Keys: blank or broken | Blank main key: licensing off. Blank extra key: skipped. Typing mistake: error. These are the three rules from `DecodeKeys`.
+218-238 | Fingerprints behave | Upper-case or lower-case gives the same code. Different computers and different products give different codes.
+239-247 | Every error has a code | Checks the short words the web page relies on, including for a wrapped error.
+@ status_test.go
+1-29 | The licence rules as a table | Each line is one situation: licence, date, app version, computer, and what should happen. Read the quoted names from top to bottom and you have the rules. ||why Look at the pairs: the last day and the day after. Most bugs hide at such edges.
+30-45 | Run the table | One loop checks every line. After it come two special cases: days left, and a licence for another PC during a trial.
+46-69 | The trial rules as a table | First day, last hour, over, no record, and a record someone edited.
+70-87 | Run it | Also checks that a tampered trial never becomes export-only, and that a broken licence file doesn't end the trial.
+88-123 | The export-only stage | Follows a trial and a subscription through each stage, day by day. `never` is a product without this stage.
+124-139 | The clock, to the second | Exactly 24 hours back is fine. One second more is not. In every case the state is judged at the latest time seen.
+140-151 | No way around it | Turning the clock back doesn't revive an expired licence. In a build without licensing, the clock doesn't matter.
+@ features_test.go
+1-19 | Features survive signing | Sells two features and checks that a third isn't included.
+20-40 | Features in every state | On during a trial, limited with a licence, everything with an old licence that has no list. The last lines refuse a name with a space.
+@ compat_test.go
+1-16 | A licence from the past | A real file made by version 0.1.0, with a test key. Read the comment: if this test fails, fix the code, never the values.
+17-34 | Old records must still work | The old licence verifies, and signing it again gives the same file byte for byte. The old fingerprint and trial seal still match. ||why This is the promise to customers who already bought. It guards against "harmless" clean-ups that would break their files.
+35-46 | Throw random data at it | Go makes up endless strange input. None of it may crash the code or pass as a licence. ||go This is a fuzz test. Run it with `go test -fuzz FuzzVerify -fuzztime 10s .`
+@ manager_test.go
+1-41 | A pretend database | `memStore` keeps the record in memory. It can fail on purpose (`err`) or run code in the middle of a load (`load`). It is a full `Store` in 30 lines.
+42-63 | A small test world | A Manager with a pretend store, a fixed computer and a clock the test controls. It trusts two keys: a main one and a backup. ||go Writing `*Manager` with no field name embeds it. All its methods can then be called on `env` directly.
+64-102 | Shortcuts | Helpers so each test reads like a story: `e.trial()`, `e.touchAt(...)`, `e.status()`. ||go `t.Helper()` makes a failure point at the test that called the helper, not at the helper.
+103-132 | Starting up right and wrong | Refuses a missing store, a mistyped key and a badly written date. With no key, everything is off and the store is never touched.
+133-162 | The trial starts once | A second call changes nothing. A deleted record comes back with an earlier start date, so the trick gains nothing.
+163-176 | The mark only moves forward | Goes 13 days ahead and then back. The mark stays, and the app is read-only.
+177-207 | Refused, then accepted | Three bad licences leave the record untouched. A good one works at once, instead of the old cached answer.
+208-233 | The clock that was ten years ahead | The full story of a wrong clock. The same licence doesn't fix it, an older one doesn't either, a newer one does. The newer one is signed with the backup key.
+234-247 | The repair rule on its own | Four small cases for `correctMark`: no mark, an earlier one, one slightly later and one far ahead.
+248-257 | A broken licence is shown, not used | It is signed with an unknown key, so the trial goes on, and the details are still there for display.
+258-272 | The cache, on time | With the database "down", a fresh answer is still returned. After one minute the error comes through.
+273-288 | The cache, under pressure | A licence is activated right in the middle of a status check. The old answer must not be kept. This is what `gen` is for.
+289-309 | Twenty at once | Twenty goroutines do everything together. Run with `-race`, Go reports any unsafe sharing. ||go `wg.Go` starts a goroutine, a lightweight thread, and `wg.Wait` waits for all of them.
+@ seller/seller_test.go
+1-44 | Keys are safe on disk | Private file, reads back the same, never overwritten, and junk is refused. ||go `t.TempDir()` gives a folder that is deleted after the test.
+45-59 | Derived secrets and numbers | The same key and label always give the same secret. A different key or label gives another one. Licence numbers have the right shape.
+60-77 | Flags | Commas, spaces and repeated flags are all collected properly.
+78-92 | Plans | Only `lifetime` has no expiry date. An unknown plan or a missing date is refused.
+93-110 | The seller's own check | A good licence, one for another computer, and one that is too old for the app version.
+@ server/server_test.go
+1-48 | A real server for a moment | Starts the server on a random port with a temporary customer list. `refused` checks a refusal in one line. ||go `errors.As` finds an error of a certain type and gives you access to its fields.
+49-79 | Activating | Wrong code, blank code, bad fingerprint: refused. The right code, typed sloppily: accepted. A second computer when only one is allowed: refused.
+80-105 | Paying, renewing, suspending | A new date saved while the server runs shows up in the next renewal. A suspended customer is refused, with the seller's own message.
+106-125 | When something breaks | The customer sees a general message and the log gets the details. A damaged list is left as it is.
+126-164 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help. After ten minutes it works again.
+165-173 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
+174-203 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
+@ .github/workflows/ci.yml
+1-19 | The robot that checks every push | On each push or pull request, GitHub starts a fresh Linux machine, downloads the code and installs the Go version named in `go.mod`. The robot may only read the repository.
+20-29 | Formatting and suspicious code | `gofmt` checks the layout. `go vet` looks for code that compiles but is probably wrong.
+30-37 | Tests, Windows and no C | Runs all tests with the race detector, then checks that it also builds for Windows and without a C compiler. ||why This robot doesn't run the tests on Windows. It only checks that the Windows code compiles. That is a real gap to remember.
