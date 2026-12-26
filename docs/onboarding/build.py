@@ -33,7 +33,7 @@ def notes():
 files = notes()
 src = {f['path']: (R/f['path']).read_text() for f in files}
 tracked = set(subprocess.check_output(['git', '-C', str(R), 'ls-files'], text=True).split())
-missing = {p for p in tracked if not p.startswith('docs/')} - set(src) - {'README.md', 'LICENSE'}
+missing = {p for p in tracked if not p.startswith('docs/') and Path(p).name != 'CLAUDE.md'} - set(src) - {'README.md', 'LICENSE'}
 if missing: raise SystemExit(f'files without notes: {missing}')
 for f in files:
     last, n = 0, len(src[f['path']].splitlines())
