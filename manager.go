@@ -142,7 +142,8 @@ func (m *Manager) Touch(ctx context.Context) error {
 }
 
 // Status returns the current state, at most a minute old. On an error, refuse
-// what a read-only application would.
+// what a read-only application would. Callers share what the Status points to,
+// such as the License: do not change it.
 func (m *Manager) Status(ctx context.Context) (Status, error) {
 	in := Input{Enabled: m.Enabled(), BuildDate: m.o.BuildDate}
 	if !in.Enabled {

@@ -59,6 +59,7 @@ The application passes the text from `online.Client` to `Manager.Activate`; `onl
 - A blank main key turns licensing off, and the other keys are then not checked. Otherwise a malformed key is an error; so is a malformed build date, always. The application must not start on such an error. `[manager.go:NewManager]` `[license.go:DecodeKeys]`
 - `Store.Update` must load, edit and save in one transaction, return an error of `edit` as it is and save nothing then, and may run `edit` again. An empty database is a zero `Record`, not an error, and times need a precision of a second. `[manager.go:Store]`
 - The `Manager` never holds its mutex while the store works. `[manager.go:Manager.Status]`
+- Callers of `Manager.Status` share what the result points to, such as `License`: read it, never change it. `[manager.go:Manager.Status]`
 - A result read before a `Forget` is not cached. `[manager.go:Manager.gen]`
 - `Touch` never moves the clock mark back. Only a first or newer licence can, through `Activate`, which also moves the mark forward to the licence's issue time. `[manager.go:Manager.Touch]` `[manager.go:Manager.Activate]` `[manager.go:correctMark]`
 - `Activate` refuses a licence issued before the stored one. Stored text that cannot be parsed counts as no licence. `[manager.go:Manager.Activate]`
