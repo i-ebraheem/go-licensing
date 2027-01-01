@@ -93,4 +93,4 @@ The application passes the text from `online.Client` to `Manager.Activate`; `onl
 
 ## System Verification
 - Run: `go test ./...`
-- CI also runs `gofmt -l .`, `go vet ./...` (also with `GOOS=windows`), the tests with `-race`, and builds with `CGO_ENABLED=0`. `[.github/workflows/ci.yml:test]`
+- CI runs `go vet ./...` and the tests on Linux, Windows and macOS. On Linux it also runs `gofmt -l .`, the tests with `-race`, builds with `CGO_ENABLED=0`, and a build of the guide that must equal the committed one. `[.github/workflows/ci.yml:test]` `[.github/workflows/ci.yml:check]`

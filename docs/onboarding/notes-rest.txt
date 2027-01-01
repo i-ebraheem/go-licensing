@@ -137,6 +137,7 @@
 35-48 | The owner stays | Changes the permissions, saves again and expects them to be kept, on the list and on the lock. When the administrator runs it, it also checks that the files go back to their owner.
 49-63 | A link gets nothing | Puts a link where the lock should be. The file it points to must keep its own permissions.
 @ .github/workflows/ci.yml
-1-19 | The robot that checks every push | On each push or pull request, GitHub starts a fresh Linux machine, downloads the code and installs the Go version named in `go.mod`. The robot may only read the repository.
-20-29 | Formatting and suspicious code | `gofmt` checks the layout. `go vet` looks for code that compiles but is probably wrong.
-30-37 | Tests, Windows and no C | Runs all tests with the race detector, then checks that it also builds for Windows and without a C compiler. ||why This robot doesn't run the tests on Windows. It only checks that the Windows code compiles. That is a real gap to remember.
+1-9 | The robot that checks every push | On each push or pull request, GitHub starts fresh computers and runs the steps below. The robot may only read the repository.
+10-27 | Every test, on three systems | The same steps run on Linux, Windows and macOS: download the code, install the Go version named in `go.mod`, look for suspicious code with `go vet`, run the tests. `fail-fast: false` lets the other systems finish when one fails. ||why Each system has its own way to read a computer's ID and to lock a file. Only a real Windows computer can show that the Windows code works.
+28-47 | Layout and hidden races | These checks need only one computer. `gofmt` checks the layout of the code. Then the tests run again with the race detector, which notices when two goroutines touch the same data at once.
+48-55 | No C, and a guide that is up to date | Checks that the module builds without a C compiler. Then it builds this guide again. If the result differs from the saved page, somebody changed the code and forgot the guide.

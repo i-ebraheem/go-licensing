@@ -288,13 +288,14 @@
    ],
    "quiz": [
     {
-     "q": "Does the robot run the tests on Windows?",
+     "q": "You changed the code but not this guide. What does the robot say?",
      "options": [
-      "Yes",
-      "No, it only checks that the Windows code compiles"
+      "Nothing, it only looks at Go files",
+      "The check fails",
+      "It writes the missing notes"
      ],
      "answer": 1,
-     "why": "So a real Windows computer still has to be checked by a person."
+     "why": "It builds the guide again and compares it with the saved page. It can't tell whether a note is still true, though. That is your job."
     }
    ]
   }

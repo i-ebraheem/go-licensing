@@ -9,6 +9,24 @@ permissions:
 
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test ./...
+
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,13 +43,13 @@ jobs:
             echo "$out"
             exit 1
           fi
-      - name: vet
-        run: go vet ./...
-      - name: test
+      - name: test for data races
         run: go test -race ./...
-      - name: vet for windows
-        run: GOOS=windows go vet ./...
       - name: build without cgo
         run: |
           CGO_ENABLED=0 GOOS=linux go build ./...
           CGO_ENABLED=0 GOOS=windows go build ./...
+      - name: the guide matches the code
+        run: |
+          python3 docs/onboarding/build.py
+          git diff --exit-code

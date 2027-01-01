@@ -29,4 +29,4 @@ A guide for newcomers that explains every line of the module. `build.py` joins t
 - The page saves the reader's state in the browser's `localStorage` under `golic.*`. `[app.js:store]`
 
 ## Verification
-- Run: `python3 docs/onboarding/build.py`, then open `index.html` and check that the browser console shows no errors. CI does not run this.
+- Run: `python3 docs/onboarding/build.py`, then open `index.html` and check that the browser console shows no errors. CI builds the guide too and fails when the result differs from the committed page.
