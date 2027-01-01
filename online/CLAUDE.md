@@ -12,8 +12,8 @@ The application's side of online activation: a small HTTP client that asks the s
 
 ## Invariants
 - The returned text is unverified: pass it to `licensing.Manager.Activate` before relying on it. `[online.go:Client.Activate]` `[online.go:Client.Renew]`
-- A blank URL, a transport failure and an answer that is not JSON all wrap or equal `ErrOffline`; check with `errors.Is`. `[online.go:Client.ask]`
-- A JSON answer with a status other than 200, or without a licence, is a `*ServerError`. `[online.go:Client.ask]`
+- A blank URL, a transport failure, an answer that is not JSON, and JSON without a licence, error or code all wrap or equal `ErrOffline`; check with `errors.Is`. A transport failure wraps its cause too, such as `context.Canceled`. `[online.go:Client.ask]`
+- A JSON answer with an error or a code, and no licence with status 200, is a `*ServerError`. `[online.go:Client.ask]`
 - A URL that cannot be parsed gives a plain error, neither `ErrOffline` nor `*ServerError`. `[online.go:Client.ask]`
 - On `ErrOffline`, the application keeps its current licence. `[online.go:ErrOffline]`
 - The paths and JSON field names must match the `server` package. `[online.go:Client.ask]` `[../server/server.go:request]` `[../server/server.go:Server.Handler]` `[../server/server.go:Server.refuse]`

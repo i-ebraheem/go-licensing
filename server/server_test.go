@@ -6,6 +6,8 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -169,6 +171,39 @@ func TestClientOffline(t *testing.T) {
 		if _, err := (online.Client{URL: u, Fingerprint: pc1}).Renew(context.Background(), "L-1"); !errors.Is(err, online.ErrOffline) {
 			t.Errorf("%q: %v", u, err)
 		}
+	}
+}
+
+// JSON that is neither a licence nor a refusal comes from something else, such
+// as a proxy in front of a stopped server. It says nothing about the licence.
+func TestClientOtherAnswers(t *testing.T) {
+	for _, c := range []struct {
+		status  int
+		body    string
+		refusal bool
+	}{
+		{200, `{}`, false},
+		{502, `{"message":"bad gateway"}`, false},
+		{503, `<html>`, false},
+		{403, `{"error":"suspended"}`, true}, // a server from before the codes
+		{409, `{"code":"machines"}`, true},
+	} {
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(c.status)
+			io.WriteString(w, c.body)
+		}))
+		_, err := (online.Client{URL: ts.URL, Fingerprint: pc1}).Renew(context.Background(), "L-1")
+		ts.Close()
+		var refused *online.ServerError
+		if errors.As(err, &refused) != c.refusal || errors.Is(err, online.ErrOffline) == c.refusal {
+			t.Errorf("%d %s: %v", c.status, c.body, err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := (online.Client{URL: "http://127.0.0.1:1"}).Renew(ctx, "L-1")
+	if !errors.Is(err, online.ErrOffline) || !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %v", err)
 	}
 }
 

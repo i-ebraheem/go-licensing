@@ -12,11 +12,11 @@
 158-179 | Would it work today? | Lets the seller check a licence before sending it. With no fingerprint given, it pretends to be one of the licence's own machines. A licence that fits no machine at all is an error.
 @ online/online.go
 1-15 | The app asks for a licence | Instead of emailing a file, the customer types a code and the app fetches the licence. This package is the app's half of that conversation.
-16-33 | Two kinds of bad news | `ErrOffline`: nobody answered, so keep the current licence. `ServerError`: the server answered and said no, with a reason. ||go Any type with an `Error() string` method is an error. That is how `ServerError` can carry extra fields. ||why An internet problem must never lock out a paying customer.
-34-41 | Client | Where the server is and who is asking. An empty address behaves like being offline.
-42-53 | Two questions | `Activate`: "here is my code, give me a licence". `Renew`: "I'm already registered, what is my current licence?" Both leave the checking to `Manager.Activate`. ||why The answer is just text until its signature is verified. Even a fake server can't hand out a working licence.
-54-71 | Build the request | Adds the fingerprint and version, turns it into JSON and prepares an HTTP POST with a 20-second limit. ||go A `context` carries a deadline through all the calls. `defer cancel()` cleans up its timer.
-72-89 | Read the answer | No connection, or an answer that isn't JSON, counts as offline. A proper refusal becomes a `ServerError`. Otherwise you get the licence text. ||why `io.LimitReader` stops reading after 64 KiB, so a broken server can't fill the app's memory.
+16-34 | Two kinds of bad news | `ErrOffline`: nobody answered, so keep the current licence. `ServerError`: the server answered and said no, with a reason. ||go Any type with an `Error() string` method is an error. That is how `ServerError` can carry extra fields. ||why An internet problem must never lock out a paying customer.
+35-42 | Client | Where the server is and who is asking. An empty address behaves like being offline.
+43-54 | Two questions | `Activate`: "here is my code, give me a licence". `Renew`: "I'm already registered, what is my current licence?" Both leave the checking to `Manager.Activate`. ||why The answer is just text until its signature is verified. Even a fake server can't hand out a working licence.
+55-72 | Build the request | Adds the fingerprint and version, turns it into JSON and prepares an HTTP POST with a 20-second limit. ||go A `context` carries a deadline through all the calls. `defer cancel()` cleans up its timer.
+73-93 | Read the answer | No connection, or an answer that isn't JSON, counts as offline. So does JSON without a licence, a reason or a message, because our server never sends that. A proper refusal becomes a `ServerError`. ||why `io.LimitReader` stops reading after 64 KiB, so a broken server can't fill the app's memory.
 @ internal/filelock/filelock.go
 1-14 | A queue for each file | This package makes sure two programs can't edit the same list together. `queues` keeps one ordinary Go lock per file, so that callers inside one program line up here first. ||go Code under a folder called `internal` can only be imported from inside this module. `sync.Map` is a map that many goroutines may use at once. ||why Waiting for the operating system keeps a whole thread busy, and a program with thousands of busy threads is stopped. Waiting in a Go queue costs almost nothing.
 15-32 | One at a time, please | First the queue inside this program, then the lock on the file, which also keeps other programs out. If something fails, both are given back. The caller gets a function that lets go. If the program crashes, the operating system releases the file. ||go Functions are values here: `return func() { ... }` hands the caller a small function to run later.
@@ -117,13 +117,14 @@
 78-92 | Plans | Only `lifetime` has no expiry date. An unknown plan or a missing date is refused.
 93-118 | The seller's own check | A good licence, one for another computer, one that is too old for the app version, and one that names no computer although the product requires it.
 @ server/server_test.go
-1-48 | A real server for a moment | Starts the server on a random port with a temporary customer list. `refused` checks a refusal in one line. ||go `errors.As` finds an error of a certain type and gives you access to its fields.
-49-79 | Activating | Wrong code, blank code, bad fingerprint: refused. The right code, typed sloppily: accepted. A second computer when only one is allowed: refused.
-80-105 | Paying, renewing, suspending | A new date saved while the server runs shows up in the next renewal. A suspended customer is refused, with the seller's own message.
-106-125 | When something breaks | The customer sees a general message and the log gets the details. A damaged list is left as it is.
-126-164 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help. After ten minutes it works again.
-165-173 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
-174-203 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
+1-50 | A real server for a moment | Starts the server on a random port with a temporary customer list. `refused` checks a refusal in one line. ||go `errors.As` finds an error of a certain type and gives you access to its fields.
+51-81 | Activating | Wrong code, blank code, bad fingerprint: refused. The right code, typed sloppily: accepted. A second computer when only one is allowed: refused.
+82-107 | Paying, renewing, suspending | A new date saved while the server runs shows up in the next renewal. A suspended customer is refused, with the seller's own message.
+108-127 | When something breaks | The customer sees a general message and the log gets the details. A damaged list is left as it is.
+128-166 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help. After ten minutes it works again.
+167-175 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
+176-209 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. A customer who gives up waiting sees the same kind of error, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
+210-238 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
 @ .github/workflows/ci.yml
 1-19 | The robot that checks every push | On each push or pull request, GitHub starts a fresh Linux machine, downloads the code and installs the Go version named in `go.mod`. The robot may only read the repository.
 20-29 | Formatting and suspicious code | `gofmt` checks the layout. `go vet` looks for code that compiles but is probably wrong.

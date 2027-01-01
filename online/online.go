@@ -15,7 +15,8 @@ import (
 )
 
 // ErrOffline means the licence server could not be reached or did not answer
-// like one. Keep the current licence.
+// like one. Keep the current licence. The cause is wrapped too, such as
+// context.Canceled.
 var ErrOffline = errors.New("licence server unreachable")
 
 // ServerError is a refusal from the licence server.
@@ -75,15 +76,18 @@ func (c Client) ask(ctx context.Context, path string, in map[string]string) (str
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrOffline, err)
+		return "", fmt.Errorf("%w: %w", ErrOffline, err)
 	}
 	defer resp.Body.Close()
 	var out struct{ License, Error, Code string }
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&out); err != nil {
 		return "", fmt.Errorf("%w: bad answer (HTTP %d)", ErrOffline, resp.StatusCode)
 	}
-	if resp.StatusCode != http.StatusOK || out.License == "" {
-		return "", &ServerError{Status: resp.StatusCode, Code: out.Code, Message: out.Error}
+	if resp.StatusCode == http.StatusOK && out.License != "" {
+		return out.License, nil
 	}
-	return out.License, nil
+	if out.Error == "" && out.Code == "" { // JSON, but from a proxy or another site
+		return "", fmt.Errorf("%w: bad answer (HTTP %d)", ErrOffline, resp.StatusCode)
+	}
+	return "", &ServerError{Status: resp.StatusCode, Code: out.Code, Message: out.Error}
 }
