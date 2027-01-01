@@ -81,13 +81,14 @@
 250-268 | Ask again after a failure | A pretend computer fails twice and then answers. The third answer is kept, so the computer isn't asked a fourth time.
 269-277 | Every error has a code | Checks the short words the web page relies on, including for a wrapped error.
 @ status_test.go
-1-29 | The licence rules as a table | Each line is one situation: licence, date, app version, computer, and what should happen. Read the quoted names from top to bottom and you have the rules. ||why Look at the pairs: the last day and the day after. Most bugs hide at such edges.
-30-45 | Run the table | One loop checks every line. After it come two special cases: days left, and a licence for another PC during a trial.
-46-69 | The trial rules as a table | First day, last hour, over, no record, and a record someone edited.
-70-87 | Run it | Also checks that a tampered trial never becomes export-only, and that a broken licence file doesn't end the trial.
-88-123 | The export-only stage | Follows a trial and a subscription through each stage, day by day. `never` is a product without this stage.
-124-139 | The clock, to the second | Exactly 24 hours back is fine. One second more is not. In every case the state is judged at the latest time seen.
-140-151 | No way around it | Turning the clock back doesn't revive an expired licence. In a build without licensing, the clock doesn't matter.
+1-30 | The licence rules as a table | Each line is one situation: licence, date, app version, computer, and what should happen. Read the quoted names from top to bottom and you have the rules. ||why Look at the pairs: the last day and the day after. Most bugs hide at such edges.
+31-46 | Run the table | One loop checks every line. After it come two special cases: days left, and a licence for another PC during a trial.
+47-72 | The trial rules as a table | First day, last hour, over, no record, a start in the future, and a record someone edited.
+73-91 | Run it | Also checks that a tampered trial never becomes export-only, and that a broken licence file doesn't end the trial.
+92-106 | When the clocks go forward | The start comes back from the database in Berlin time, and daylight saving begins during the trial. The trial still lasts exactly 14 times 24 hours. ||go `time/tzdata` puts a list of all time zones into the test program. The `_` means "import it, but I won't call it by name".
+107-141 | The export-only stage | Follows a trial and a subscription through each stage, day by day. `never` is a product without this stage.
+142-157 | The clock, to the second | Exactly 24 hours back is fine. One second more is not. In every case the state is judged at the latest time seen.
+158-169 | No way around it | Turning the clock back doesn't revive an expired licence. In a build without licensing, the clock doesn't matter.
 @ features_test.go
 1-19 | Features survive signing | Sells two features and checks that a third isn't included.
 20-40 | Features in every state | On during a trial, limited with a licence, everything with an old licence that has no list. The last lines refuse a name with a space.

@@ -17,7 +17,7 @@ function evaluate(i,cfg){
     if(L.expires&&s.state!=='expired') s.days=Math.round((Date.parse(L.expires)-Date.parse(today))/DAY);
   }else{
     const ends=addDays(i.trialStart,cfg.trialDays);
-    if(i.tampered){s.state='trial_expired';s.readOnly=true;s.tampered=true}
+    if(i.tampered||i.trialStart-now>SLACK){s.state='trial_expired';s.readOnly=true;s.tampered=true}
     else if(now<ends){s.state='trial';s.days=Math.ceil((ends-now)/DAY)}
     else{s.state='trial_expired';s.readOnly=true;exp(ends)}
   }

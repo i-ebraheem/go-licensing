@@ -35,5 +35,8 @@ func (pr *Product) TrialValid(t Trial) bool {
 	return t.InstallID != "" && !t.StartedAt.IsZero() && hmac.Equal([]byte(t.MAC), []byte(pr.trialMAC(t)))
 }
 
-// TrialEnds returns when the trial t ends.
-func (pr *Product) TrialEnds(t Trial) time.Time { return t.StartedAt.AddDate(0, 0, pr.cfg.TrialDays) }
+// TrialEnds returns when the trial t ends. The days are counted in UTC, so a
+// change to or from daylight saving time does not make one longer or shorter.
+func (pr *Product) TrialEnds(t Trial) time.Time {
+	return t.StartedAt.UTC().AddDate(0, 0, pr.cfg.TrialDays).In(t.StartedAt.Location())
+}

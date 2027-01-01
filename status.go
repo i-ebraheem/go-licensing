@@ -33,7 +33,8 @@ type Status struct {
 	// (days until expires_at; 0 is the last day).
 	DaysLeft  *int       `json:"days_left,omitempty"`
 	TrialEnds *time.Time `json:"trial_ends,omitempty"`
-	// TrialTampered is set when the stored trial record failed its check.
+	// TrialTampered is set when the stored trial record failed its check, or
+	// starts more than ClockSlack in the future.
 	TrialTampered bool `json:"trial_tampered,omitempty"`
 	// ClockBack: the PC's clock is more than ClockSlack behind the latest
 	// time the app has seen. The app is read-only until the clock is right
@@ -100,8 +101,9 @@ func ErrorCode(err error) string {
 //   - a build released after support_until: support_expired, read-only;
 //   - otherwise licensed;
 //   - without a licence in effect: trial for TrialDays from its start, then
-//     trial_expired (read-only, export-only ReadOnlyDays later). A tampered
-//     trial record counts as expired (read-only, no later stage);
+//     trial_expired (read-only, export-only ReadOnlyDays later). A record
+//     that was tampered with, or starts in the future, counts as expired
+//     (read-only, no later stage);
 //   - all of the above at max(Now, LastSeen); a Now more than ClockSlack
 //     before LastSeen also makes any state read-only (ClockBack).
 func (pr *Product) Evaluate(in Input) Status {
@@ -159,7 +161,9 @@ func (pr *Product) evaluate(in Input) Status {
 	}
 	ends := pr.TrialEnds(*tr)
 	st.TrialEnds = &ends
-	if !pr.TrialValid(*tr) {
+	// A start in the future is as wrong as a broken MAC: it would be a trial
+	// of any length.
+	if !pr.TrialValid(*tr) || tr.StartedAt.Sub(in.Now) > ClockSlack {
 		st.State, st.ReadOnly, st.TrialTampered = StateTrialExpired, true, true
 		return st
 	}

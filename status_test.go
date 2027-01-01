@@ -3,6 +3,7 @@ package licensing
 import (
 	"testing"
 	"time"
+	_ "time/tzdata" // Windows may have no list of time zones
 )
 
 func TestEvaluateLicence(t *testing.T) {
@@ -65,6 +66,8 @@ func TestEvaluateTrial(t *testing.T) {
 		{"over", &tr, start.AddDate(0, 0, 14), StateTrialExpired, -1, false},
 		{"no record", nil, start, StateTrial, 14, false},
 		{"start moved", &moved, start.AddDate(0, 0, 11), StateTrialExpired, -1, true},
+		{"start a day ahead", &tr, start.AddDate(0, 0, -1), StateTrial, 15, false},
+		{"start in the future", &tr, start.AddDate(0, 0, -1).Add(-time.Second), StateTrialExpired, -1, true},
 		{"start moved, a year later", &moved, start.AddDate(1, 0, 0), StateTrialExpired, -1, true},
 	} {
 		st := app.Evaluate(Input{Enabled: true, Trial: c.trial, Now: c.now})
@@ -83,6 +86,21 @@ func TestEvaluateTrial(t *testing.T) {
 	st := app.Evaluate(Input{Enabled: true, LicenseErr: ErrSignature, Trial: &tr, Now: start})
 	if st.State != StateTrial || st.LicenseError != "signature" {
 		t.Errorf("bad licence during trial = %+v", st)
+	}
+}
+
+// A database may return the start in local time. The clocks there go forward
+// during this trial, which still lasts 14 times 24 hours.
+func TestTrialAcrossDaylightSaving(t *testing.T) {
+	zone, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := app.NewTrial(time.Date(2026, 3, 20, 9, 0, 0, 0, time.UTC))
+	tr.StartedAt = tr.StartedAt.In(zone)
+	ends := app.TrialEnds(tr)
+	if d := ends.Sub(tr.StartedAt); d != 14*24*time.Hour || ends.Location() != zone {
+		t.Errorf("trial of %v, ends %v", d, ends)
 	}
 }
 

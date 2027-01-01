@@ -52,7 +52,7 @@ The application passes the text from `online.Client` to `Manager.Activate`; `onl
 - `Evaluate` reads no clock, store or machine ID: they all come in through `Input`. `[status.go:Input]` `[status.go:Product.Evaluate]`
 - Rules are judged at the later of `Now` and `LastSeen`; a clock more than `ClockSlack` behind makes any enabled state read-only. `[status.go:Product.Evaluate]`
 - `expires_at` and `support_until` include their last day. `[license.go:Payload]` `[status.go:Product.evaluate]`
-- A tampered trial counts as expired and read-only, and never becomes export-only. `[status.go:Product.evaluate]`
+- A trial record that fails its check, or starts more than `ClockSlack` in the future, is tampered: it counts as expired and read-only, and never becomes export-only. `[status.go:Product.evaluate]`
 - `support_expired` never becomes export-only either, and no state does when `ReadOnlyDays` is 0. `[status.go:Product.evaluate]` `[status.go:Product.exportStage]`
 - A licence that is invalid or bound to another machine is not in effect: the trial rules apply. `[status.go:Product.evaluate]`
 - A missing trial record counts as a trial that starts now, so call `EnsureTrial` on every start. For a database already in use, its `start` function must return an earlier time. `[status.go:Input.Trial]` `[manager.go:Manager.EnsureTrial]`
