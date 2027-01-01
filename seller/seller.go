@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,11 +34,18 @@ func CreateKey(path string) (ed25519.PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := fmt.Fprintln(f, base64.StdEncoding.EncodeToString(priv.Seed())); err != nil {
-		f.Close()
+	_, err = fmt.Fprintln(f, base64.StdEncoding.EncodeToString(priv.Seed()))
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(path) // half a key would only block the next try
 		return nil, err
 	}
-	return priv, f.Close()
+	return priv, nil
 }
 
 // ReadKey reads a key file written by CreateKey.
@@ -155,10 +163,15 @@ func Check(pr *licensing.Product, p *licensing.Payload, fingerprint, buildDate s
 	if fingerprint != "" && !p.MatchesMachine(fingerprint) {
 		return licensing.Status{}, licensing.ErrWrongMachine
 	}
-	if fingerprint == "" && p.Bound() {
-		fingerprint = p.Fingerprints[0]
+	if fingerprint == "" { // pretend to be one of the licence's machines
+		if i := slices.IndexFunc(p.Fingerprints, p.MatchesMachine); i >= 0 {
+			fingerprint = p.Fingerprints[i]
+		}
 	}
 	st := pr.Evaluate(licensing.Input{Enabled: true, License: p, Now: now, BuildDate: buildDate, Fingerprint: fingerprint})
+	if st.LicenseError != "" { // it names no machine, but has to
+		return licensing.Status{}, licensing.ErrWrongMachine
+	}
 	if st.ReadOnly {
 		return st, fmt.Errorf("licence is valid but not in effect: %s", st.State)
 	}

@@ -1,15 +1,15 @@
 @ seller/seller.go
-1-20 | The seller's side of the counter | This package is for your own tool, the one that makes licences. It must never be part of the app customers get. It imports the main package through its full address.
-21-41 | Make a signing key | Creates a random key and writes its 32-byte seed to a file as one line of text. ||go `os.O_EXCL` means "fail if the file exists". `0o600` means only the owner can read or write it. ||why Overwriting a signing key would be a disaster. You could never again sign licences that existing apps accept.
-42-54 | Read it back | Decodes the line and checks the length. The full private key is rebuilt from the seed.
-55-59 | The half you can share | The public key as text. This is what gets built into the app. ||go `x.(ed25519.PublicKey)` is a type assertion: "I know this value is really a public key, treat it as one".
-60-69 | One secret from another | Makes a second secret, for example a database key, out of the signing key and a label. Different labels give unrelated secrets. ||why The seller only has one file to back up. It also means a new signing key gives a new database key, so the old one still matters.
-70-76 | Licence numbers | A prefix, today's date and six random characters, such as `MA-20260101-A1B2C3`. ||go `%X` prints bytes as upper-case hexadecimal, two characters per byte.
-77-103 | Reading fingerprints from the command line | Lets a tool accept `-fingerprint A,B` or the flag repeated. `Set` collects them and `Check` complains about bad ones. ||go Any type with `String` and `Set` methods works with Go's `flag` package.
-104-112 | The same for features | `Features` borrows the code above by converting itself to `Fingerprints` first. No need to write it twice.
-113-126 | Check a date flag | A blank date is only an error when it is required. Messages name the flag, so the person typing knows what to fix.
-127-149 | Plans become dates | `monthly` and `annual` get an expiry date. `lifetime` never expires but only covers app versions released up to its date. ||why This one function decides what each plan means. The command-line tool and the online server both use it, so they always agree. ||go An empty `case "lifetime":` does nothing. Go doesn't fall through to the next case, unlike C or JavaScript.
-150-166 | Would it work today? | Lets the seller check a licence before sending it. With no fingerprint given, it pretends to be the licence's own machine.
+1-21 | The seller's side of the counter | This package is for your own tool, the one that makes licences. It must never be part of the app customers get. It imports the main package through its full address.
+22-49 | Make a signing key | Creates a random key and writes its 32-byte seed to a file as one line of text. If the disk is full, the half-written file is removed. ||go `os.O_EXCL` means "fail if the file exists". `0o600` means only the owner can read or write it. ||why Overwriting a signing key would be a disaster. You could never again sign licences that existing apps accept.
+50-62 | Read it back | Decodes the line and checks the length. The full private key is rebuilt from the seed.
+63-67 | The half you can share | The public key as text. This is what gets built into the app. ||go `x.(ed25519.PublicKey)` is a type assertion: "I know this value is really a public key, treat it as one".
+68-77 | One secret from another | Makes a second secret, for example a database key, out of the signing key and a label. Different labels give unrelated secrets. ||why The seller only has one file to back up. It also means a new signing key gives a new database key, so the old one still matters.
+78-84 | Licence numbers | A prefix, today's date and six random characters, such as `MA-20260101-A1B2C3`. ||go `%X` prints bytes as upper-case hexadecimal, two characters per byte.
+85-111 | Reading fingerprints from the command line | Lets a tool accept `-fingerprint A,B` or the flag repeated. `Set` collects them and `Check` complains about bad ones. ||go Any type with `String` and `Set` methods works with Go's `flag` package.
+112-120 | The same for features | `Features` borrows the code above by converting itself to `Fingerprints` first. No need to write it twice.
+121-134 | Check a date flag | A blank date is only an error when it is required. Messages name the flag, so the person typing knows what to fix.
+135-157 | Plans become dates | `monthly` and `annual` get an expiry date. `lifetime` never expires but only covers app versions released up to its date. ||why This one function decides what each plan means. The command-line tool and the online server both use it, so they always agree. ||go An empty `case "lifetime":` does nothing. Go doesn't fall through to the next case, unlike C or JavaScript.
+158-179 | Would it work today? | Lets the seller check a licence before sending it. With no fingerprint given, it pretends to be one of the licence's own machines. A licence that fits no machine at all is an error.
 @ online/online.go
 1-15 | The app asks for a licence | Instead of emailing a file, the customer types a code and the app fetches the licence. This package is the app's half of that conversation.
 16-33 | Two kinds of bad news | `ErrOffline`: nobody answered, so keep the current licence. `ServerError`: the server answered and said no, with a reason. ||go Any type with an `Error() string` method is an error. That is how `ServerError` can carry extra fields. ||why An internet problem must never lock out a paying customer.
@@ -115,7 +115,7 @@
 45-59 | Derived secrets and numbers | The same key and label always give the same secret. A different key or label gives another one. Licence numbers have the right shape.
 60-77 | Flags | Commas, spaces and repeated flags are all collected properly.
 78-92 | Plans | Only `lifetime` has no expiry date. An unknown plan or a missing date is refused.
-93-110 | The seller's own check | A good licence, one for another computer, and one that is too old for the app version.
+93-118 | The seller's own check | A good licence, one for another computer, one that is too old for the app version, and one that names no computer although the product requires it.
 @ server/server_test.go
 1-48 | A real server for a moment | Starts the server on a random port with a temporary customer list. `refused` checks a refusal in one line. ||go `errors.As` finds an error of a certain type and gives you access to its fields.
 49-79 | Activating | Wrong code, blank code, bad fingerprint: refused. The right code, typed sloppily: accepted. A second computer when only one is allowed: refused.

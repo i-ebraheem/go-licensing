@@ -107,4 +107,12 @@ func TestCheck(t *testing.T) {
 	if st, err := Check(pr, p, "", "2026-07-01", now); err == nil || st.State != licensing.StateSupportExpired {
 		t.Errorf("newer build: %v %v", st.State, err)
 	}
+	p.Fingerprints = []string{"", fp}
+	if _, err := Check(pr, p, "", "", now); err != nil {
+		t.Errorf("blank entry before a good one: %v", err)
+	}
+	p.Fingerprints = nil
+	if _, err := Check(pr, p, "", "", now); err != licensing.ErrWrongMachine {
+		t.Errorf("no machine, but the product requires one: %v", err)
+	}
 }
