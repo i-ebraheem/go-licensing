@@ -54,7 +54,7 @@ Keep the public key in a variable of your own package, so that builds can set it
 | `disabled` | `Input.Enabled` is false | no |
 | `licensed` | A licence is in effect | no |
 | `trial` | No licence in effect, within `TrialDays` | no |
-| `trial_expired` | The trial is over, or its record was edited | yes |
+| `trial_expired` | The trial is over, or its record was edited or starts in the future | yes |
 | `expired` | Past the licence's `expires_at` | yes |
 | `support_expired` | This build is newer than the licence's `support_until` | yes |
 
@@ -73,7 +73,7 @@ A licence may be signed with any of `Options.Keys`. Make a backup key with `sell
 
 ## Online activation
 
-The seller runs `server.Server` over a JSON customer list, with HTTPS in front and a key of its own (add its public key to `Options.Keys`). A customer gets an activation code. The application calls `online.Client.Activate` with it, later `Renew` about once a day, and passes the text to `Manager.Activate`. Payments, new dates and machine changes are edits of the list (`server.Registry.Edit`). When the server cannot be reached, the current licence stays in effect.
+The seller runs `server.Server` over a JSON customer list, with HTTPS in front and a key of its own (add its public key to `Options.Keys`). A proxy on the same machine or private network has to add the client's address to `X-Forwarded-For`, or all customers share one limit on failed tries. A customer gets an activation code. The application calls `online.Client.Activate` with it, later `Renew` about once a day, and passes the text to `Manager.Activate`. Payments, new dates and machine changes are edits of the list (`server.Registry.Edit`). When the server cannot be reached, the current licence stays in effect.
 
 ## Limits
 
