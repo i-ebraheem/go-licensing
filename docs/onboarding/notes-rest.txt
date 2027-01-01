@@ -134,8 +134,8 @@
 190-200 | Saved by an editor | The list may be edited by hand, so it must also load when the editor added its invisible mark.
 201-210 | Typed by hand | The seller wrote the computer's code into the list in lower-case and with spaces. It still counts as the same computer.
 211-219 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
-220-253 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. A customer who gives up waiting sees the same kind of error, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
-254-285 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
+220-265 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. The last part gives up waiting, once before the request and once in the middle of the answer. Both count as offline, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
+266-297 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
 @ server/access_unix_test.go
 1-24 | Two helpers | `checkAccess` reads the owner and the permissions of a file back from the system. `addOne` is the smallest edit there is.
 25-60 | The owner stays | First an edit that fails: even then the lock must go to the right owner. Then the list gets four different permissions, and after saving twice the list and the lock must have the expected ones. When the administrator runs it, it also checks that both files go back to their owner.

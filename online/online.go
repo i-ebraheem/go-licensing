@@ -81,7 +81,7 @@ func (c Client) ask(ctx context.Context, path string, in map[string]string) (str
 	defer resp.Body.Close()
 	var out struct{ License, Error, Code string }
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&out); err != nil {
-		return "", fmt.Errorf("%w: bad answer (HTTP %d)", ErrOffline, resp.StatusCode)
+		return "", fmt.Errorf("%w: bad answer (HTTP %d): %w", ErrOffline, resp.StatusCode, err)
 	}
 	if resp.StatusCode == http.StatusOK && out.License != "" {
 		return out.License, nil

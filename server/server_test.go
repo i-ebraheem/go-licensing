@@ -249,6 +249,18 @@ func TestClientOtherAnswers(t *testing.T) {
 	if !errors.Is(err, online.ErrOffline) || !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled: %v", err)
 	}
+	ctx, cancel = context.WithCancel(context.Background())
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"license":"`)
+		w.(http.Flusher).Flush()
+		cancel() // in the middle of the answer
+		<-r.Context().Done()
+	}))
+	defer ts.Close()
+	_, err = (online.Client{URL: ts.URL}).Renew(ctx, "L-1")
+	if !errors.Is(err, online.ErrOffline) || !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled during the answer: %v", err)
+	}
 }
 
 func TestRegistryEditsAreNotLost(t *testing.T) {
