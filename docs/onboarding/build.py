@@ -81,8 +81,11 @@ def line(p, name):
     if len(at) != 1: raise SystemExit(f'a page names {p}:{name}: {len(at)} declarations')
     return at[0]
 
-def find(p, name, method):
+uses = {}  # path -> the files whose names it uses, for the map
+def find(path, p, name, method):
     c = [d for d in defs.get((p, name), []) if d[2] == method]
+    if (len(c) == 1 or not method) and path not in [d[0] for d in c]:  # several functions of one name: one per system
+        uses.setdefault(path, set()).update(d[0] for d in c)
     return c[0] if len(c) == 1 else None
 
 IMPORT = {'licensing': '.', 'seller': 'seller', 'online': 'online', 'filelock': 'internal/filelock'}
@@ -104,10 +107,10 @@ def golines(path):
             elif s in BT and prev != '.': cls = 'b'
             else:
                 if prev == '.':
-                    if prev2 in IMPORT and not (pkg(path) == '.' and not path.endswith('example_test.go')): link = find(IMPORT[prev2], s, False)
-                    elif prev2 not in STD and nxt[1] == '(': link = find(pkg(path), s, True)
+                    if prev2 in IMPORT and not (pkg(path) == '.' and not path.endswith('example_test.go')): link = find(path, IMPORT[prev2], s, False)
+                    elif prev2 not in STD and nxt[1] == '(': link = find(path, pkg(path), s, True)
                 elif nxt[1] != ':' and not (first and re.match(r'[ ]+[\w*\[]', ''.join(x[1] for x in toks[k+1:k+3]))):
-                    link = find(pkg(path), s, False)
+                    link = find(path, pkg(path), s, False)
                 if link and link[0] == path and link[1] == line: link = None; cls = 'd'
                 elif nxt[1] == '(': cls = 'f'
                 elif s[0].isupper(): cls = 't'
@@ -159,20 +162,23 @@ for b in content['breaks']:
     t = src[b['path']]
     if t.count(b['from']) != 1: raise SystemExit(f"{b['path']} must contain this once: {b['from']}")
     b['line'] = t[:t.index(b['from'])].count('\n') + 1
+    i = t.index(b['from']); i, j = t.rfind('\n', 0, i) + 1, t.index('\n', i + len(b['from'].rstrip('\n')))
+    old = t[i:j]; new = old.replace(b['from'].rstrip('\n'), b['to'])
+    b['del'], b['add'] = ([l.removeprefix('\t') for l in s.split('\n') if l.strip()] for s in (old, new))  # whole lines
     for n in b['tests']:
         if n not in [s[0] for s in symbols]: raise SystemExit(f'an exercise names {n}')
 
-data = dict(files=files, symbols=symbols, links=list(links), total=sum(f['n'] for f in files))
+data = dict(files=files, symbols=symbols, links=list(links), uses={p: sorted(u) for p, u in uses.items() if not p.endswith('_test.go')}, total=sum(f['n'] for f in files))
 font = lambda n: base64.b64encode((G/'fonts'/n).read_bytes()).decode()
-t = (G/'template.html').read_text()
+named = lambda t: re.sub(r'#code:([\w./-]+):([A-Za-z][\w.]*)', lambda m: f'#code:{m[1]}:{line(m[1], m[2])}', t)
+t = named((G/'template.html').read_text())
 t = re.sub(r'\{\{snip (\S+) (\S+?)(?: (\d+))?\}\}', snippet, t)
-t = re.sub(r'#code:([\w./-]+):([A-Za-z][\w.]*)', lambda m: f'#code:{m[1]}:{line(m[1], m[2])}', t)
 assert '{{' not in t
 lic = re.search(r'const v010Licence = `(.*?)`', src['compat_test.go'], re.S)[1]
 js = lambda v: json.dumps(v, ensure_ascii=False).replace('</', '<\\/')
 for k, v in {'STYLE': (G/'style.css').read_text(),  # first: it holds the places of the fonts
              'DISPLAY': font('display.woff2'), 'BODY': font('body.woff2'), 'MONO': font('mono.woff2'),
-             'RULES': (G/'rules.js').read_text(), 'APP': (G/'app.js').read_text(),
+             'RULES': (G/'rules.js').read_text(), 'APP': named((G/'app.js').read_text()),
              'DATA': js(data), 'CONTENT': js(content), 'LICENCE': js(json.loads(lic))}.items():
     if t.count('/*%' + k + '%*/') != 1: raise SystemExit(f'{k} needs exactly one place in the page')
     t = t.replace('/*%' + k + '%*/', v)

@@ -9,32 +9,34 @@
 /*%STYLE%*/</style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the text</a>
 <div id="shell">
 <nav id="side" aria-label="Guide">
-  <div id="top"><a id="brand" href="#start"><svg class="rose" viewBox="-50 -50 100 100" id="mark" aria-hidden="true"></svg>go-licensing,<br>line by line</a><button class="btn" id="menu" aria-expanded="false">Menu</button></div>
+  <div id="top"><a id="brand" href="#start"><svg class="rose" viewBox="-50 -50 100 100" id="mark" aria-hidden="true"></svg><span>go-licensing,<br>line by line</span></a><button class="btn" id="open2">Find</button><button class="btn" id="menu" aria-expanded="false" aria-controls="rest">Menu</button></div>
   <div id="rest">
-    <input id="find" type="search" placeholder="Find a function or topic" aria-label="Find a function or topic"><ul id="hits"></ul>
-    <button id="uv" aria-pressed="false"><i></i>UV light</button>
+    <button id="open"><span>Find a function or topic</span><kbd class="keys">/</kbd></button>
     <div id="meter"><span></span><div><i></i></div></div>
     <h4>Understand</h4><ol id="nav1"></ol><h4>Read the code</h4><ol id="nav2"></ol><h4>Do</h4><ol id="nav3"></ol>
   </div>
+  <button id="uv" aria-pressed="false"><i></i>UV light</button>
 </nav>
 <main id="main" tabindex="-1"></main>
 </div>
+<dialog id="find" aria-label="Find a function or topic"><input type="search" placeholder="Find a function or topic" aria-label="Find a function or topic" role="combobox" aria-expanded="true" aria-controls="hits" autocomplete="off" spellcheck="false"><div id="hits" role="listbox" aria-label="Results"></div><footer class="keys"><kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close</footer></dialog>
 
 <template id="v-start">
-<div id="cert"><svg class="rose" viewBox="-50 -50 100 100" id="hero" aria-hidden="true"></svg>
+<div id="cert"><svg class="rose" viewBox="-50 -50 100 100" id="hero" aria-hidden="true"></svg><div id="secret" aria-hidden="true"></div><div id="beam"></div>
 <h1>Read every line. Understand all of it.</h1>
 <p class="lead">This module decides whether an app you sold may run. By the end of this guide you will know what each line does and why it is there.</p>
-<p><a class="btn main" href="#problem">Start with the problem</a> <a class="btn" href="#read1">Go straight to the code</a></p>
-<div id="secret" aria-hidden="true">Verify before you trust</div></div>
+<div class="acts" id="begin"></div>
+<button id="torch">This page has invisible ink. Switch on the UV light.</button></div>
 <section><h2>What you need to know first</h2>
 <p>You need to have written some code in any language. You don't need to know Go, cryptography or anything about licensing. Each is explained when it first comes up.</p>
 <p>All the code shown here is copied from the project itself. Every line has a note beside it.</p></section>
-<section><h2>Your route</h2><ol class="path" id="route"></ol></section>
-<section><h2>How to use the guide</h2><div class="cols">
-<div class="word"><h3>Move with two keys</h3><p>In the code lessons, <kbd>J</kbd> goes to the next note and <kbd>K</kbd> goes back.</p></div>
-<div class="word"><h3>Follow the dotted links</h3><p>A dotted underline in the code jumps to where that name is defined. Your browser's Back button brings you home.</p></div>
+<section><h2>Your route</h2><p>Every page you finish gets a stamp.</p><div id="route"></div></section>
+<section><h2>How to use the guide</h2><div class="cols four">
+<div class="word"><h3>Go note by note</h3><p>The bar above each file has buttons for the next and the previous note. On a keyboard, use <kbd>J</kbd> and <kbd>K</kbd>.</p></div>
+<div class="word"><h3>Follow the links</h3><p>A dotted underline in the code jumps to where that name is defined. A solid one in a note shows you the same words in the code beside it.</p></div>
 <div class="word"><h3>Mark what you've read</h3><p>Each lesson has a button at the end. Your progress is saved in this browser only.</p></div>
 <div class="word"><h3>Keep the real code open</h3><p>Have the project open in your editor too. You will remember more if you change something and watch a test fail.</p></div></div></section>
 </template>
@@ -45,11 +47,11 @@
 <section class="two"><div><h2>Asking a server isn't enough</h2><p>If the app had to call home, a shop with bad internet couldn't open its till. So the proof of payment has to be with the customer, as a file.</p>
 <p>But the customer controls their own computer. They can open that file, edit it, copy it to a friend or change the computer's clock.</p></div>
 <div><h2>So the file has to defend itself</h2><p>The seller signs it. Anyone can read a signed file, but nobody can change it without the change being noticed. That one idea carries the whole project.</p><p>Everything else handles the ways around it: copying, waiting, and turning back time.</p></div></section>
-<section><h2>Four tricks and four answers</h2><div class="cols">
-<div class="sheet"><h3>"I'll change the date in the file"</h3><p>The signature no longer matches, so the file is refused.</p><p><a href="#code:license.go:Product.Verify">See the check</a></p></div>
-<div class="sheet"><h3>"I'll give the file to a friend"</h3><p>The licence names the computers it is for. The friend's computer has a different fingerprint.</p><p><a href="#code:fingerprint.go:Product.Fingerprint">See the fingerprint</a></p></div>
-<div class="sheet"><h3>"I'll set the clock back"</h3><p>The app remembers the latest time it has seen and goes by that.</p><p><a href="#code:status.go:Product.Evaluate">See the clock rule</a></p></div>
-<div class="sheet"><h3>"I'll restart the trial"</h3><p>The start date carries a seal. Edit the date and the trial ends at once.</p><p><a href="#code:trial.go:Product.trialMAC">See the seal</a></p></div></div></section>
+<section><h2>Four tricks and four answers</h2><div class="cols four">
+<div class="sheet trick"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 6h20l8 8v28H10zM30 6v8h8M16 20h12M16 27h9"/><path class="bad" d="M24 38l14-14 4 4-14 14h-4z"/></svg><h3>"I'll change the date in the file"</h3><p>The signature no longer matches, so the file is refused.</p><p><a href="#code:license.go:Product.Verify">See the check</a></p></div>
+<div class="sheet trick"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 10h18v13H4zM9 29h8M13 23v6M28 24h16v13H28zM32 43h8M36 37v6"/><path class="bad" d="M26 14h9v6M31 17l4 4 4-4"/></svg><h3>"I'll give the file to a friend"</h3><p>The licence names the computers it is for. The friend's computer has a different fingerprint.</p><p><a href="#code:fingerprint.go:Product.Fingerprint">See the fingerprint</a></p></div>
+<div class="sheet trick"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="26" cy="26" r="16"/><path d="M26 16v10l7 4"/><path class="bad" d="M6 24a20 20 0 0 1 8-15M15 15V8H8"/></svg><h3>"I'll set the clock back"</h3><p>The app remembers the latest time it has seen and goes by that.</p><p><a href="#code:status.go:Product.Evaluate">See the clock rule</a></p></div>
+<div class="sheet trick"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 12h32v28H8zM8 20h32M16 7v9M32 7v9"/><path class="bad" d="M30 30a7 7 0 1 1-2-5M29 20v6h-6"/></svg><h3>"I'll restart the trial"</h3><p>The start date carries a seal. Edit the date and the trial ends at once.</p><p><a href="#code:trial.go:Product.trialMAC">See the seal</a></p></div></div></section>
 <section><h2>What it doesn't stop</h2><p>A skilled person can change the app itself and remove the checks. No offline licence can prevent that, and this project says so openly. The aim is to keep honest customers honest and to make cheating more work than paying.</p>
 <p>It also treats customers fairly. When a licence runs out, their data stays readable, and later they can still export it.</p></section>
 </template>
@@ -58,11 +60,13 @@
 <h1>The key ideas</h1>
 <p class="lead">Seven words come up again and again in the code. Try the two labs, and they will make sense before you meet them.</p>
 <section class="sheet" id="lab"><h2>Lab 1: try to cheat</h2><p>This is a real licence signed with a test key. Change anything you like, even a single letter, and see if it still passes.</p>
-<div class="two"><div><label class="f" for="pay">What the licence says (the payload)</label><textarea id="pay" rows="13" spellcheck="false"></textarea>
-<div class="chips"><button class="btn" data-t="date">Extend by 10 years</button><button class="btn" data-t="name">Change the company</button><button class="btn" data-t="space">Add one space</button><button class="btn" data-t="reset">Undo everything</button></div></div>
-<div><p style="min-height:64px"><span class="stamp ok" id="seal" role="status">Genuine</span></p><ol class="steps">
+<div class="two"><div><label class="f" for="pay">What the licence says (the payload)</label><textarea id="pay" rows="10" spellcheck="false"></textarea>
+<div class="chips"><button class="btn small" data-t="date">Extend by 10 years</button><button class="btn small" data-t="name">Change the company</button><button class="btn small" data-t="space">Add one space</button><button class="btn small" data-t="reset">Undo everything</button></div></div>
+<div><p style="min-height:64px"><span class="stamp ok" id="seal" role="status">Genuine</span></p>
+<div class="prints" aria-hidden="true"><figure><svg viewBox="-50 -50 100 100" id="p1"></svg><figcaption>The text that was signed</figcaption></figure><figure id="p2f"><svg viewBox="-50 -50 100 100" id="p2"></svg><figcaption>Your text</figcaption></figure></div>
+<p class="quiet">Each pattern is drawn from the hash of the text. One different letter gives a completely different pattern.</p><ol class="steps">
 <li><b>1. Take the text exactly as it is</b><span class="mono" id="st1"></span></li><li><b>2. Put the product's label in front</b><span class="mono">"app license v1\n" + payload</span></li>
-<li><b>3. Compare with the seller's signature</b><span class="mono" id="st3"></span></li><li><b>4. Decide</b><span id="st4"></span></li></ol><p id="how" style="color:var(--mute);font-size:.92rem"></p></div></div></section>
+<li><b>3. Compare with the seller's signature</b><span class="mono" id="st3"></span></li><li><b>4. Decide</b><span id="st4"></span></li></ol><p id="how" class="quiet"></p></div></div></section>
 <section class="sheet"><h2>Lab 2: make a fingerprint</h2><p>Type any computer ID. The same steps as in <a href="#code:fingerprint.go:Product.HashMachineID">fingerprint.go</a> run on every key you press.</p>
 <div class="two"><div><label class="f" for="mid">Computer ID</label><input class="in" id="mid" value="0123456789abcdef" spellcheck="false"><label class="f" for="msalt">Product salt</label><input class="in" id="msalt" value="app/machine:" spellcheck="false"><p>Change the salt and you get a different code for the same computer. That is why two products can't be matched up.</p></div>
 <div><ol class="steps"><li><b>Hash it (SHA-256)</b><span class="mono" id="f1"></span></li><li><b>Write it in base32</b><span class="mono" id="f2"></span></li><li><b>Keep 20 characters, in groups of five</b><span id="f3" style="font:700 clamp(1rem,1.9vw,1.35rem) Mono"></span></li></ol></div></div></section>
@@ -78,30 +82,33 @@
 
 <template id="v-map">
 <h1>The map</h1>
-<p class="lead">The code lives in two places in the real world: with the customer and with the seller. Choose a file to see its job.</p>
-<div class="map"><div class="side"><h3>In the customer's app</h3><p>Checks licences. Holds only the public key.</p><div class="nodes" data-n="app"></div></div>
-<div class="side"><h3>With the seller</h3><p>Makes licences. Holds the private key.</p><div class="nodes" data-n="sell"></div></div>
-<div class="wire">A signed licence file travels from the seller to the app</div>
-<div class="side mid"><h3>The rules both sides share</h3><p>What a licence is and what it means. No database, no network.</p><div class="nodes" data-n="core"></div></div></div>
-<div class="sheet" id="job" style="margin-top:18px" aria-live="polite"></div>
+<p class="lead">The code lives in two places in the real world: with the customer and with the seller. Choose a file to see its job and what it is connected to.</p>
+<div id="map"><svg id="wires" aria-hidden="true"></svg><div class="zone"><h3>In the customer's app</h3><p>Checks licences. Holds only the public key.</p><div class="nodes" data-n="app"></div></div>
+<div class="zone"><h3>With the seller</h3><p>Makes licences. Holds the private key.</p><div class="nodes" data-n="sell"></div></div>
+<div class="wire"><b>A signed licence file travels from the seller to the app</b></div>
+<div class="zone mid"><h3>The rules both sides share</h3><p>What a licence is and what it means. No database, no network.</p><div class="nodes" data-n="core"></div></div></div>
+<div class="sheet" id="job" style="margin-top:24px" aria-live="polite"></div>
 <section><h2>One idea explains the layout</h2><p>The rules know nothing about databases, clocks or the internet. They get facts and return an answer. Everything messy sits outside, in <code>manager.go</code>, <code>online</code> and <code>server</code>.</p><p>That is why the rules can be tested so thoroughly, and why several different apps can use the same module.</p></section>
 </template>
 
 <template id="v-life">
 <h1>The life of a licence</h1>
 <p class="lead">Follow one licence from the seller's desk to the customer's computer and through a renewal.</p>
-<div class="sheet" style="margin-top:24px"><div id="sceneBox"><svg id="scene" viewBox="0 0 900 330" role="img" aria-label="The seller on the left, the customer's computer on the right"></svg></div>
-<div id="lifeText" aria-live="polite" style="min-height:190px;margin-top:14px"></div>
-<div class="next" style="margin-top:8px"><button class="btn" id="lp">Back</button><button class="btn main" id="ln">Next step</button><div class="dots" id="ld"></div></div></div>
+<div id="life"><div><ol id="ld"></ol></div>
+<div class="sheet"><div id="sceneBox"><svg id="scene" viewBox="0 0 900 330" role="img" aria-label="The seller on the left, the customer's computer on the right"></svg></div>
+<div id="lifeText" aria-live="polite"></div>
+<div class="acts"><button class="btn" id="lp">Back</button><button class="btn main" id="ln">Next step</button><button class="btn" id="la" aria-pressed="false">Play</button><span class="quiet keys">or use <kbd>←</kbd> <kbd>→</kbd></span></div></div></div>
 </template>
 
 <template id="v-play">
 <h1>The rules playground</h1>
-<p class="lead">This runs the same rules as <code>status.go</code>. Drag the day and change the situation, then see what the app would do.</p>
-<div class="sheet" style="margin-top:24px"><div class="row"><label for="day">Days since the app was first started</label><output id="dayo"></output></div>
-<svg id="band" viewBox="0 0 1210 84" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" id="day" min="0" max="120" value="6">
+<p class="lead">This runs the same rules as <code>status.go</code>. Drag the marker through time and change the situation, then see what the app would do and why.</p>
+<div class="chips" id="sets"></div>
+<div class="sheet"><div id="band" aria-hidden="true"></div><div class="axis flags" id="flags" aria-hidden="true"></div>
+<label class="hide" for="day">Days since the app was first started</label><input class="hide" type="range" id="day" min="0" max="120" value="6">
+<div class="axis scale" aria-hidden="true"><span style="left:0">Day 0: first start</span><span style="left:25%">30</span><span style="left:50%">60</span><span style="left:75%">90</span><span style="left:100%">120</span></div>
 <div class="legend"><span class="s-trial">Trial</span><span class="s-licensed">Licensed</span><span class="s-ro">Read-only</span><span class="s-ex">Export only</span></div>
-<div id="verdict" aria-live="polite"></div></div>
+<div id="answer"><div><div id="verdict" aria-live="polite"></div><ul class="can" id="can"></ul></div><div><h3>How the code gets there</h3><ol class="why" id="why" style="margin-top:12px"></ol></div></div></div>
 <div class="two" style="margin-top:20px"><div class="sheet"><h3>The licence</h3><label class="f" for="lk">Which licence is installed?</label><select class="in" id="lk"><option value="none">None, only the trial</option><option value="sub">Subscription</option><option value="life">Lifetime</option></select>
 <div id="lx"><div class="row" style="margin-top:14px"><label for="until" id="untill"></label><output id="untilo"></output></div><input type="range" id="until" min="0" max="120" value="60">
 <label class="ck"><input type="checkbox" id="opc"><span>It was made for another computer</span></label><label class="ck"><input type="checkbox" id="bad"><span>Somebody edited the file</span></label></div></div>
@@ -109,7 +116,7 @@
 <div class="row" style="margin-top:14px"><label for="rel">App version released on day</label><output id="relo"></output></div><input type="range" id="rel" min="0" max="120" value="0">
 <label class="ck"><input type="checkbox" id="tam"><span>Somebody edited the trial record</span></label></div></div>
 <section><h2>Can you make these happen?</h2><div id="goals"></div></section>
-<p style="color:var(--mute)">This example product has a 14-day trial and 14 read-only days.</p>
+<p class="quiet">This example product has a 14-day trial and 14 read-only days.</p>
 </template>
 
 <template id="v-go">

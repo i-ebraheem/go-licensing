@@ -519,7 +519,8 @@
    "from": "\tunlock, err := filelock.Lock(r.Path + \".lock\")\n\tif err != nil {\n\t\treturn err\n\t}\n\tdefer unlock()\n",
    "to": "",
    "tests": [
-    "TestRegistryEditsAreNotLost"
+    "TestRegistryEditsAreNotLost",
+    "TestSaveKeepsAccess"
    ],
    "why": "Twenty edits run at once. Without the lock, some overwrite each other and customers disappear.",
    "how": "Delete everything from the `unlock, err :=` line to `defer unlock()`. Delete the `filelock` import too."
