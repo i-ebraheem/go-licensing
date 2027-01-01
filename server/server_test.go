@@ -154,6 +154,11 @@ func TestFailureLimit(t *testing.T) {
 		{"127.0.0.1:1", "1.1.1.1", 429},
 		{"127.0.0.1:1", "2.2.2.2", 200},
 		{"1.1.1.1:5", "2.2.2.2", 429}, // the header counts only from a local proxy
+		{"172.17.0.1:1", "1.1.1.1", 429},
+		{"172.17.0.1:1", "2.2.2.2", 200},
+		{"@", "1.1.1.1:443", 429}, // a proxy on a Unix socket
+		{"@", "2.2.2.2", 200},
+		{"[::ffff:1.1.1.1]:5", "", 429},
 	} {
 		if got := try(c.addr, c.forwarded, good); got != c.want {
 			t.Errorf("%s via %q: %d, want %d", c.addr, c.forwarded, got, c.want)
@@ -162,6 +167,32 @@ func TestFailureLimit(t *testing.T) {
 	now = now.Add(failWindow)
 	if got := try("1.1.1.1:5", "", good); got != 200 {
 		t.Errorf("after the window: %d", got)
+	}
+
+	for i := range maxFails { // one customer may use every address of a /64
+		try(fmt.Sprintf("[2001:db8:1:1::%x]:5", i+1), "", "X")
+	}
+	for addr, want := range map[string]int{"[2001:db8:1:1::ff]:5": 429, "[2001:db8:1:2::1]:5": 200} {
+		if got := try(addr, "", good); got != want {
+			t.Errorf("%s: %d, want %d", addr, got, want)
+		}
+	}
+
+	for i := range 3 * maxAddrs {
+		s.failed(fmt.Sprint(i))
+	}
+	if n := len(s.fails); n > maxAddrs {
+		t.Errorf("counts %d addresses, want at most %d", n, maxAddrs)
+	}
+}
+
+// The seller may add a machine to the list by hand, in any spelling.
+func TestFingerprintTypedByHand(t *testing.T) {
+	c := customer()
+	c.Fingerprints = []string{"aaaaa aaaaa aaaaa aaaaa"}
+	_, url := newServer(t, c)
+	if _, err := (online.Client{URL: url, Fingerprint: pc1}).Renew(context.Background(), "L-1"); err != nil {
+		t.Error(err)
 	}
 }
 

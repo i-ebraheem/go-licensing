@@ -9,8 +9,8 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -53,6 +53,7 @@ var english = map[Reason]string{
 const (
 	maxFails   = 10
 	failWindow = 10 * time.Minute
+	maxAddrs   = 10000 // addresses counted at once
 )
 
 // Server answers activations and renewals. Set the fields before Handler.
@@ -77,8 +78,8 @@ type failCount struct {
 }
 
 // Handler serves GET /v1/health, POST /v1/activate and POST /v1/renew. It
-// speaks plain HTTP: put HTTPS in front. Behind a proxy on the same machine the
-// client's address is the last X-Forwarded-For entry.
+// speaks plain HTTP: put HTTPS in front. Behind a proxy on the same machine or
+// private network, the client's address is the last X-Forwarded-For entry.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
@@ -159,10 +160,12 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, activate bool) {
 // register checks that the machine fp may have c's licence, and adds a new one
 // on activation.
 func register(c *Customer, fp string, activate bool) error {
+	n := licensing.NormalizeFingerprint(fp)
+	same := func(f string) bool { return licensing.NormalizeFingerprint(f) == n } // one typed by hand too
 	switch {
 	case c.Disabled:
 		return refusal(Disabled)
-	case slices.Contains(c.Fingerprints, fp):
+	case slices.ContainsFunc(c.Fingerprints, same):
 		return nil
 	case !activate:
 		return refusal(NotRegistered)
@@ -214,41 +217,53 @@ func (s *Server) blocked(addr string) bool {
 	return c != nil && s.now().Sub(c.since) < failWindow && c.n >= maxFails
 }
 
-// failed counts a failure of addr, and drops old counts when there are many.
+// failed counts a failure of addr. When there are too many addresses it starts
+// again from nothing: cheaper than looking for old ones, and it costs a guesser
+// more addresses than it gives back in tries.
 func (s *Server) failed(addr string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	if s.fails == nil {
-		s.fails = map[string]*failCount{}
-	}
-	if len(s.fails) > 10000 {
-		for a, c := range s.fails {
-			if now.Sub(c.since) >= failWindow {
-				delete(s.fails, a)
-			}
-		}
-	}
 	c := s.fails[addr]
 	if c == nil || now.Sub(c.since) >= failWindow {
+		if s.fails == nil || c == nil && len(s.fails) >= maxAddrs {
+			s.fails = map[string]*failCount{}
+		}
 		c = &failCount{since: now}
 		s.fails[addr] = c
 	}
 	c.n++
 }
 
+// clientAddr is the address whose failures count together. A connection from
+// this machine or a private network comes from a proxy, which adds the client to
+// the end of X-Forwarded-For; from anywhere else that header proves nothing.
 func clientAddr(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+	peer, ok := parseAddr(r.RemoteAddr)
+	if !ok || peer.IsLoopback() || peer.IsPrivate() { // !ok: a Unix socket
 		all := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
-		if last := strings.TrimSpace(all[len(all)-1]); last != "" {
-			return last
+		if last, ok := parseAddr(strings.TrimSpace(all[len(all)-1])); ok {
+			peer = last
 		}
 	}
-	return host
+	if peer.Is6() { // one customer has a whole /64
+		p, _ := peer.Prefix(64)
+		return p.String()
+	}
+	return peer.String()
+}
+
+// parseAddr reads an IP address with or without a port.
+func parseAddr(s string) (netip.Addr, bool) {
+	a, err := netip.ParseAddr(s)
+	if err != nil {
+		ap, err := netip.ParseAddrPort(s)
+		if err != nil {
+			return a, false
+		}
+		a = ap.Addr()
+	}
+	return a.Unmap().WithZone(""), true
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

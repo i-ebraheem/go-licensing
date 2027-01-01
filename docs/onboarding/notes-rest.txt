@@ -51,21 +51,22 @@
 1-21 | The seller's licence server | A small web server you run. It answers with ordinary signed licence files, so the app checks them exactly like emailed ones.
 22-38 | Every way to say no | Each reason has a short code and an HTTP status number. The comments explain when it happens. ||go A `map` looks things up: give it a `Reason`, get a number.
 39-49 | The same, for people | English text for each reason. An app in another language can supply its own.
-50-56 | Slow down guessing | Ten wrong codes in ten minutes, then that address has to wait. The comment is honest: codes can't be guessed anyway, this just keeps the noise down.
-57-77 | Server settings | What to sign with, where the customer list is, and optional hooks for messages, logs and time. `fails` counts wrong tries per address. ||why The comment says to use a separate key here. This machine is on the internet, so your main key shouldn't be on it.
-78-90 | Three addresses | `health` for monitoring, `activate` and `renew` for apps. ||go Since Go 1.22, a route can include the method, as in `"POST /v1/renew"`.
-91-102 | The request, and refusals as errors | `request` is what the app sends. `refusal` turns a `Reason` into an error, so it can travel out of the `Edit` function below.
-103-115 | answer, part 1: at the door | Reads at most 4 KiB, checks the fingerprint, and turns away addresses with too many failures.
-116-131 | answer, part 2: inside the lock | Finds the customer, registers the computer and notes the time. `c = *found` copies the customer, so it can be used after the lock is released. ||why All of this happens inside `Edit`. Two computers can't take the last free place at the same time.
-132-143 | answer, part 3: when it's a no | A refusal goes back with its reason, and unknown codes count as failures. Any other error is written to the log, and the customer only sees a general message. ||why Internal details such as file names belong in the log, not on a customer's screen.
-144-157 | answer, part 4: here you go | Signs a fresh licence, writes one log line and sends it. If signing fails, the computer stays registered, so trying again works. ||go `%.40q` prints at most 40 characters in quotes. A strange version text can't mess up the log.
-158-174 | May this computer have it? | Suspended customers are refused. A known computer is always fine. A new one can only join with the code, and only while there is room. ||why Reinstalling the app on the same PC doesn't use up another place.
-175-183 | Sign with the shared rules | Uses `seller.ForPlan`, the same function the command-line tool uses. The two can't drift apart.
-184-207 | Small helpers | Send a refusal, write to the log if there is one, and get the time. Each has a sensible default when a setting is empty.
-208-215 | Is this address blocked? | Yes, if it has ten failures and the ten minutes aren't over.
-216-238 | Count a failure | Starts a new count, or adds one. When there are more than 10,000 addresses, old counts are thrown away so memory doesn't keep growing.
-239-252 | Who is really asking? | Behind a proxy, every request seems to come from the server itself. Only then is the `X-Forwarded-For` header used, and only its last entry. ||why Anyone can send that header. Trusting it from strangers would let them dodge the limit by inventing addresses.
-253-258 | Send JSON | Sets the content type and status, then writes the value. The final error is ignored, because there's nobody left to tell.
+50-57 | Slow down guessing | Ten wrong codes in ten minutes, then that address has to wait. The comment is honest: codes can't be guessed anyway, this just keeps the noise down.
+58-78 | Server settings | What to sign with, where the customer list is, and optional hooks for messages, logs and time. `fails` counts wrong tries per address. ||why The comment says to use a separate key here. This machine is on the internet, so your main key shouldn't be on it.
+79-91 | Three addresses | `health` for monitoring, `activate` and `renew` for apps. ||go Since Go 1.22, a route can include the method, as in `"POST /v1/renew"`.
+92-103 | The request, and refusals as errors | `request` is what the app sends. `refusal` turns a `Reason` into an error, so it can travel out of the `Edit` function below.
+104-116 | answer, part 1: at the door | Reads at most 4 KiB, checks the fingerprint, and turns away addresses with too many failures.
+117-132 | answer, part 2: inside the lock | Finds the customer, registers the computer and notes the time. `c = *found` copies the customer, so it can be used after the lock is released. ||why All of this happens inside `Edit`. Two computers can't take the last free place at the same time.
+133-144 | answer, part 3: when it's a no | A refusal goes back with its reason, and unknown codes count as failures. Any other error is written to the log, and the customer only sees a general message. ||why Internal details such as file names belong in the log, not on a customer's screen.
+145-158 | answer, part 4: here you go | Signs a fresh licence, writes one log line and sends it. If signing fails, the computer stays registered, so trying again works. ||go `%.40q` prints at most 40 characters in quotes. A strange version text can't mess up the log.
+159-177 | May this computer have it? | Suspended customers are refused. A known computer is always fine, also when the seller typed its code into the list by hand. A new one can only join with the code, and only while there is room. ||why Reinstalling the app on the same PC doesn't use up another place.
+178-186 | Sign with the shared rules | Uses `seller.ForPlan`, the same function the command-line tool uses. The two can't drift apart.
+187-210 | Small helpers | Send a refusal, write to the log if there is one, and get the time. Each has a sensible default when a setting is empty.
+211-218 | Is this address blocked? | Yes, if it has ten failures and the ten minutes aren't over.
+219-236 | Count a failure | Starts a new count, or adds one. At 10,000 addresses it throws all counts away and begins again. ||why Each failure holds the lock, so it must be quick. Searching 10,000 entries for old ones every time would slow down every customer.
+237-254 | Who is really asking? | Behind a proxy, every request seems to come from the proxy. So when the connection comes from this computer or a private network, the last entry of the `X-Forwarded-For` header is used. New-style (IPv6) addresses are cut to their first half. ||why Anyone can send that header. Trusting it from strangers would let them dodge the limit by inventing addresses. And one home connection owns billions of IPv6 addresses, which all share that first half.
+255-267 | Read an address | Accepts an address with or without a port and brings it into one form, so that the same computer always counts as the same. ||go `net/netip` is the standard library's package for internet addresses. The second result says whether the text was one.
+268-273 | Send JSON | Sets the content type and status, then writes the value. The final error is ignored, because there's nobody left to tell.
 @ example_test.go
 1-11 | An example that can't go stale | This file is documentation that also runs as a test. ||go Files ending in `_test.go` are only used by `go test`. The package name `licensing_test` means it sees only the public parts, like a real user.
 12-29 | The seller signs | Describe a product, make a key, sign a licence. This is the seller's whole job in 15 lines.
@@ -126,10 +127,11 @@
 51-81 | Activating | Wrong code, blank code, bad fingerprint: refused. The right code, typed sloppily: accepted. A second computer when only one is allowed: refused.
 82-107 | Paying, renewing, suspending | A new date saved while the server runs shows up in the next renewal. A suspended customer is refused, with the seller's own message.
 108-127 | When something breaks | The customer sees a general message and the log gets the details. A damaged list is left as it is.
-128-166 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help. After ten minutes it works again.
-167-175 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
-176-209 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. A customer who gives up waiting sees the same kind of error, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
-210-241 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
+128-187 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help, and neither does switching between IPv6 addresses of one connection. After ten minutes it works again. The end checks that a flood of addresses can't fill the memory.
+188-197 | Typed by hand | The seller wrote the computer's code into the list in lower-case and with spaces. It still counts as the same computer.
+198-206 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
+207-240 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. A customer who gives up waiting sees the same kind of error, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
+241-272 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
 @ server/access_unix_test.go
 1-34 | Who may open the list | Saves a list and reads the owner and the permissions back from the system. A new list is for its creator only.
 35-48 | The owner stays | Changes the permissions, saves again and expects them to be kept, on the list and on the lock. When the administrator runs it, it also checks that the files go back to their owner.

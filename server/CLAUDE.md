@@ -45,11 +45,12 @@ The seller's licence server for online activation, and the customer list behind 
 - Only activation registers a machine, up to `Customer.Machines`. A registered machine can activate again without using another place, and a disabled customer is always refused. `[server.go:register]`
 - A machine stays registered when signing fails afterwards. `[server.go:Server.answer]`
 - Each licence lists all of the customer's registered machines, not only the one that asks. `[server.go:Server.sign]`
-- Fingerprints added to the list by hand must be in canonical form (`XXXXX-XXXXX-XXXXX-XXXXX`), or they use a place without matching. `[server.go:register]`
+- Fingerprints added to the list by hand may have any spelling; they are compared in normalized form. `[server.go:register]`
 - A wrong `Plan` or `Until` in the list shows only when signing, as `internal`. `[server.go:Server.sign]`
 - `Server.Now` sets the clock of the failure limit and `LastSeen`, not a licence's issue time. `[server.go:Server.Now]`
-- An address with 10 unknown codes or licence IDs within 10 minutes is refused until that window ends. `[server.go:maxFails]` `[server.go:failWindow]` `[server.go:Server.blocked]`
-- `X-Forwarded-For` counts only when the connection comes from a loopback address, and then only its last entry. `[server.go:clientAddr]`
+- An address with 10 unknown codes or licence IDs within 10 minutes is refused until that window ends. IPv6 clients count per /64. `[server.go:maxFails]` `[server.go:failWindow]` `[server.go:Server.blocked]` `[server.go:clientAddr]`
+- At most 10,000 addresses are counted; one more clears all counts. `[server.go:maxAddrs]` `[server.go:Server.failed]`
+- `X-Forwarded-For` counts only when the connection comes from a loopback or private address or a Unix socket, and then only its last entry, if that is an IP address. `[server.go:clientAddr]`
 - Request bodies are read up to 4 KiB. `[server.go:Server.answer]`
 - The handler speaks plain HTTP: put HTTPS in front. `[server.go:Server.Handler]`
 
