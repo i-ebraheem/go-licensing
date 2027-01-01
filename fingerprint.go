@@ -10,14 +10,26 @@ import (
 // fingerprintLen is the number of letters and digits in a fingerprint.
 const fingerprintLen = 20
 
-// thisMachine is the raw machine ID, read once per process.
-var thisMachine = sync.OnceValue(func() string {
-	id, err := machineID()
-	if err != nil {
-		return ""
+// thisMachine is the raw machine ID, or "" when the OS gives none.
+var thisMachine = remember(machineID)
+
+// remember returns a function that calls read until it succeeds once, and then
+// keeps that result: a failure at start, before the system is ready, must not
+// last until the next restart.
+func remember(read func() (string, error)) func() string {
+	var mu sync.Mutex
+	var id string
+	return func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		if id == "" {
+			if got, err := read(); err == nil {
+				id = got
+			}
+		}
+		return id
 	}
-	return id
-})
+}
 
 // Fingerprint returns this machine's fingerprint for the product, such as
 // "ABCDE-FGHIJ-KLMNO-PQRST", or "" when the OS exposes no stable machine ID

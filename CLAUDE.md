@@ -48,7 +48,7 @@ The application passes the text from `online.Client` to `Manager.Activate`; `onl
 - With `RequireMachine` off, a licence without fingerprints works on every machine, and `Sign` does not check the fingerprints it is given. `[product.go:Config.RequireMachine]` `[license.go:Payload.MatchesMachine]` `[license.go:Product.Validate]`
 - A licence file over 64 KiB is malformed. Spaces and a byte order mark around the text are ignored. `[license.go:maxFileSize]` `[license.go:Product.parse]`
 - `Sign` returns an error for a private key of the wrong length. `[license.go:Product.Sign]`
-- The fingerprint is empty when the OS gives no machine ID. `[fingerprint.go:Product.Fingerprint]`
+- The fingerprint is empty while the OS gives no machine ID: a failed read is tried again on the next call, a good one is kept. `[fingerprint.go:Product.Fingerprint]` `[fingerprint.go:remember]`
 - `Evaluate` reads no clock, store or machine ID: they all come in through `Input`. `[status.go:Input]` `[status.go:Product.Evaluate]`
 - Rules are judged at the later of `Now` and `LastSeen`; a clock more than `ClockSlack` behind makes any enabled state read-only. `[status.go:Product.Evaluate]`
 - `expires_at` and `support_until` include their last day. `[license.go:Payload]` `[status.go:Product.evaluate]`
@@ -65,7 +65,7 @@ The application passes the text from `online.Client` to `Manager.Activate`; `onl
 - On an error from `Manager.Status`, refuse what a read-only application would. `[manager.go:Manager.Status]`
 
 ### Side Effects
-- Reads the machine ID once per process: a file on Linux, the registry on Windows, the `ioreg` command on macOS. `[fingerprint.go:thisMachine]` `[machine_linux.go:machineID]` `[machine_windows.go:machineID]` `[machine_darwin.go:machineID]`
+- Reads the machine ID until it gets one, then keeps it for the life of the process: a file on Linux, the registry on Windows, the `ioreg` command on macOS. `[fingerprint.go:thisMachine]` `[machine_linux.go:machineID]` `[machine_windows.go:machineID]` `[machine_darwin.go:machineID]`
 - `EnsureTrial`, `Touch` and `Activate` write through the application's `Store`. `[manager.go:Manager.EnsureTrial]` `[manager.go:Manager.Touch]` `[manager.go:Manager.Activate]`
 - `Manager.Status` keeps its result in memory for up to a minute. `[manager.go:cacheTTL]`
 - `NewTrial` uses the system's random source. `[trial.go:Product.NewTrial]`

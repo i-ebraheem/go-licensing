@@ -31,11 +31,11 @@
 224-233 | Verify, part 2: try each key | If any trusted key matches the signature, the fields are validated and the payload is returned. If none match, the answer is `ErrSignature`. ||why The order matters. The signature is checked before the fields, so a file with a bad signature is refused before its fields are judged.
 @ fingerprint.go
 1-11 | Setup | A fingerprint is a short code for one computer. It is 20 characters long, which is short enough to read over the phone.
-12-20 | Ask the computer once | `machineID` reads the operating system's own ID. The answer is remembered, because it won't change while the program runs. If it fails, the ID is empty. ||go `sync.OnceValue` runs a function the first time it is needed and then keeps returning the same result, even with many callers at once.
-21-36 | From machine ID to fingerprint | Clean up the ID, add the product's salt, hash it with SHA-256, write it in base32 and keep the first 20 characters. ||why A hash only goes one way, so the customer never sends you their real machine ID. The salt means two products see two different codes for the same PC.
-37-40 | Does it look like one? | Only checks the length after cleaning, so `abcde fghij klmno pqrst` is fine.
-41-52 | Forgive how people type | Makes everything upper-case and drops anything that isn't a letter A–Z or a digit. ||go A `rune` is one character. `strings.Builder` is an efficient way to build text piece by piece.
-53-65 | Make it readable | Cuts the code into blocks of five joined with dashes. `n[:5]` is the first five characters and `n[5:]` is the rest.
+12-32 | Ask the computer until it answers | `machineID` reads the operating system's own ID. `remember` keeps the first good answer, because it won't change while the program runs. Until there is one, the ID is empty and the next call asks again. ||why A computer that has just started may not be ready to answer. If that first failure were remembered, the app would ignore a good licence until its next restart. ||go `remember` takes a function and returns a new one. The new function keeps using `mu` and `id` after `remember` has ended. That is a closure.
+33-48 | From machine ID to fingerprint | Clean up the ID, add the product's salt, hash it with SHA-256, write it in base32 and keep the first 20 characters. ||why A hash only goes one way, so the customer never sends you their real machine ID. The salt means two products see two different codes for the same PC.
+49-52 | Does it look like one? | Only checks the length after cleaning, so `abcde fghij klmno pqrst` is fine.
+53-64 | Forgive how people type | Makes everything upper-case and drops anything that isn't a letter A–Z or a digit. ||go A `rune` is one character. `strings.Builder` is an efficient way to build text piece by piece.
+65-77 | Make it readable | Cuts the code into blocks of five joined with dashes. `n[:5]` is the first five characters and `n[5:]` is the rest.
 @ machine_linux.go
 1-19 | Linux: read a file | Tries two well-known files and returns the first one that has something in it. ||go The file name matters. A file ending in `_linux.go` is only compiled for Linux, so all four `machineID` functions can share one name.
 @ machine_darwin.go

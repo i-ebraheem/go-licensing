@@ -78,7 +78,8 @@
 190-211 | When a computer is required | The same unbound file is fine for one product and refused by the other. `Evaluate` refuses it too, in case someone skipped `Verify`.
 212-228 | Keys: blank or broken | Blank main key: licensing off. Blank extra key: skipped. Typing mistake: error. These are the three rules from `DecodeKeys`.
 229-249 | Fingerprints behave | Upper-case or lower-case gives the same code. Different computers and different products give different codes.
-250-258 | Every error has a code | Checks the short words the web page relies on, including for a wrapped error.
+250-268 | Ask again after a failure | A pretend computer fails twice and then answers. The third answer is kept, so the computer isn't asked a fourth time.
+269-277 | Every error has a code | Checks the short words the web page relies on, including for a wrapped error.
 @ status_test.go
 1-29 | The licence rules as a table | Each line is one situation: licence, date, app version, computer, and what should happen. Read the quoted names from top to bottom and you have the rules. ||why Look at the pairs: the last day and the day after. Most bugs hide at such edges.
 30-45 | Run the table | One loop checks every line. After it come two special cases: days left, and a licence for another PC during a trial.

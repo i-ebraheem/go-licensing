@@ -248,6 +248,25 @@ func TestFingerprint(t *testing.T) {
 	}
 }
 
+// A failed read is tried again; a good one is kept.
+func TestMachineIDIsRemembered(t *testing.T) {
+	calls := 0
+	id := remember(func() (string, error) {
+		if calls++; calls < 3 {
+			return "", errors.New("not ready")
+		}
+		return "PC-1", nil
+	})
+	for i, want := range []string{"", "", "PC-1", "PC-1"} {
+		if got := id(); got != want {
+			t.Errorf("call %d: %q, want %q", i+1, got, want)
+		}
+	}
+	if calls != 3 {
+		t.Errorf("read %d times, want 3", calls)
+	}
+}
+
 func TestErrorCode(t *testing.T) {
 	for err, want := range map[error]string{nil: "", ErrSignature: "signature", ErrWrongMachine: "machine", ErrProduct: "product",
 		ErrMalformed: "malformed", ErrNoKey: "malformed", fmt.Errorf("stored: %w", ErrSignature): "signature"} {
