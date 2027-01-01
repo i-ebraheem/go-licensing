@@ -18,7 +18,13 @@
 54-71 | Build the request | Adds the fingerprint and version, turns it into JSON and prepares an HTTP POST with a 20-second limit. ||go A `context` carries a deadline through all the calls. `defer cancel()` cleans up its timer.
 72-89 | Read the answer | No connection, or an answer that isn't JSON, counts as offline. A proper refusal becomes a `ServerError`. Otherwise you get the licence text. ||why `io.LimitReader` stops reading after 64 KiB, so a broken server can't fill the app's memory.
 @ internal/filelock/filelock.go
-1-19 | One at a time, please | Holds a lock on a file, so two programs can't edit the same list together. It returns a function that lets go. If the program crashes, the operating system releases it. ||go Code under a folder called `internal` can only be imported from inside this module.
+1-14 | A queue for each file | This package makes sure two programs can't edit the same list together. `queues` keeps one ordinary Go lock per file, so that callers inside one program line up here first. ||go Code under a folder called `internal` can only be imported from inside this module. `sync.Map` is a map that many goroutines may use at once. ||why Waiting for the operating system keeps a whole thread busy, and a program with thousands of busy threads is stopped. Waiting in a Go queue costs almost nothing.
+15-32 | One at a time, please | First the queue inside this program, then the lock on the file, which also keeps other programs out. If something fails, both are given back. The caller gets a function that lets go. If the program crashes, the operating system releases the file. ||go Functions are values here: `return func() { ... }` hands the caller a small function to run later.
+@ internal/filelock/filelock_test.go
+1-31 | A counter that loses nothing | `count` reads a number, adds one and writes it back, fifty times. If two programs did this at once without a lock, some additions would get lost.
+32-54 | Four programs at once | The test starts itself four more times as separate programs. An environment variable tells those copies to count. In the end the number must be exactly 200. ||why A lock that only works inside one program would pass a simpler test and still lose customers.
+55-82 | Waiting must be cheap | One caller holds the lock while 300 others wait. The test counts the threads Go had to start: a handful is fine, one each is not.
+83-91 | A failure leaves no lock behind | The folder doesn't exist, so locking fails. The second try must fail in the same way and not hang.
 @ internal/filelock/lock_unix.go
 1-18 | Linux and macOS | Uses the system call `flock`. If a signal interrupts the wait (`EINTR`), it simply tries again.
 @ internal/filelock/lock_windows.go

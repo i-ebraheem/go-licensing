@@ -122,7 +122,7 @@
 <div><h3>Errors are ordinary values</h3><p>A function returns its result and an error side by side. <code>nil</code> means nothing went wrong. <code>:=</code> creates a variable, <code>=</code> changes one.</p>{{snip license.go DecodePublicKey}}</div>
 <div><h3>An interface is a socket</h3><p>It lists methods. Any type that has them can be plugged in. This is how the module works with a database it has never heard of.</p>{{snip manager.go Store}}</div>
 <div><h3>Loops and switches</h3><p><code>for ... range</code> walks through a list. A <code>switch</code> runs one case and stops there. No <code>break</code> is needed.</p>{{snip fingerprint.go NormalizeFingerprint}}</div>
-<div><h3>defer: do this on the way out</h3><p>A deferred call runs when the function ends, whichever way it ends. It is used to close files and release locks.</p>{{snip internal/filelock/filelock.go Lock}}</div>
+<div><h3>defer: do this on the way out</h3><p>A deferred call runs when the function ends, whichever way it ends. It is used to close files and release locks.</p>{{snip server/server.go Server.blocked}}</div>
 <div><h3>A mutex is a key to one room</h3><p>Many things can run at once in Go. A mutex lets in only one at a time, so they don't trip over each other.</p>{{snip manager.go Manager.Forget}}</div>
 </section>
 </template>

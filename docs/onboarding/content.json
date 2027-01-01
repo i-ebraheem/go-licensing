@@ -260,6 +260,7 @@
     "compat_test.go",
     "manager_test.go",
     "seller/seller_test.go",
+    "internal/filelock/filelock_test.go",
     "server/server_test.go"
    ],
    "quiz": [
