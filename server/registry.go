@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base32"
 	"encoding/json"
@@ -82,6 +83,7 @@ func (r Registry) Load() (Customers, error) {
 		return nil, err
 	}
 	var l Customers
+	b = bytes.TrimPrefix(b, []byte("\ufeff")) // left by some editors
 	if err := json.Unmarshal(b, &l); err != nil {
 		return nil, fmt.Errorf("%s: %w", r.Path, err)
 	}
@@ -110,6 +112,9 @@ func (r Registry) Edit(edit func(*Customers) error) error {
 		return err
 	}
 	defer unlock()
+	if like, err := r.access(); err == nil {
+		shareLock(r.Path+".lock", like) // first: a failed edit must not keep it from others
+	}
 	l, err := r.Load()
 	if err != nil {
 		return err
@@ -123,9 +128,18 @@ func (r Registry) Edit(edit func(*Customers) error) error {
 	return r.save(l)
 }
 
-// save replaces the file atomically: a crash never leaves half a list. The new
-// file and the lock keep the old file's owner and mode as far as the system
-// allows, so that a command run by another user does not lock the server out.
+// access describes who may use the list: the file, or its folder before there
+// is one. New files follow it as far as the system allows, so that a command run
+// by another user does not lock the server out.
+func (r Registry) access() (os.FileInfo, error) {
+	info, err := os.Stat(r.Path)
+	if errors.Is(err, os.ErrNotExist) {
+		return os.Stat(filepath.Dir(r.Path))
+	}
+	return info, err
+}
+
+// save replaces the file atomically: a crash never leaves half a list.
 func (r Registry) save(l Customers) error {
 	b, err := json.MarshalIndent(l, "", "  ")
 	if err != nil {
@@ -135,8 +149,8 @@ func (r Registry) save(l Customers) error {
 	if err != nil {
 		return err
 	}
-	if old, err := os.Stat(r.Path); err == nil {
-		shareAccess(tmp, r.Path+".lock", old)
+	if like, err := r.access(); err == nil {
+		shareList(tmp, like)
 	}
 	_, err = tmp.Write(append(b, '\n'))
 	if err == nil {

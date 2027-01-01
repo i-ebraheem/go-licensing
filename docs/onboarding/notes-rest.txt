@@ -19,34 +19,37 @@
 73-93 | Read the answer | No connection, or an answer that isn't JSON, counts as offline. So does JSON without a licence, a reason or a message, because our server never sends that. A proper refusal becomes a `ServerError`. ||why `io.LimitReader` stops reading after 64 KiB, so a broken server can't fill the app's memory.
 @ internal/filelock/filelock.go
 1-14 | A queue for each file | This package makes sure two programs can't edit the same list together. `queues` keeps one ordinary Go lock per file, so that callers inside one program line up here first. ||go Code under a folder called `internal` can only be imported from inside this module. `sync.Map` is a map that many goroutines may use at once. ||why Waiting for the operating system keeps a whole thread busy, and a program with thousands of busy threads is stopped. Waiting in a Go queue costs almost nothing.
-15-32 | One at a time, please | First the queue inside this program, then the lock on the file, which also keeps other programs out. If something fails, both are given back. The caller gets a function that lets go. If the program crashes, the operating system releases the file. ||go Functions are values here: `return func() { ... }` hands the caller a small function to run later.
+15-33 | One at a time, please | First the queue inside this program, then the lock on the file, which also keeps other programs out. If something fails, both are given back. The caller gets a function that lets go. If the program crashes, the operating system releases the file. ||go Functions are values here: `return func() { ... }` hands the caller a small function to run later.
 @ internal/filelock/filelock_test.go
-1-31 | A counter that loses nothing | `count` reads a number, adds one and writes it back, fifty times. If two programs did this at once without a lock, some additions would get lost.
-32-54 | Four programs at once | The test starts itself four more times as separate programs. An environment variable tells those copies to count. In the end the number must be exactly 200. ||why A lock that only works inside one program would pass a simpler test and still lose customers.
-55-82 | Waiting must be cheap | One caller holds the lock while 300 others wait. The test counts the threads Go had to start: a handful is fine, one each is not.
-83-91 | A failure leaves no lock behind | The folder doesn't exist, so locking fails. The second try must fail in the same way and not hang.
+1-32 | A counter that loses nothing | `count` reads a number, adds one and writes it back, fifty times. If two programs did this at once without a lock, some additions would get lost.
+33-55 | Four programs at once | The test starts itself four more times as separate programs. An environment variable tells those copies to count. In the end the number must be exactly 200. ||why A lock that only works inside one program would pass a simpler test and still lose customers.
+56-83 | Waiting must be cheap | One caller holds the lock while 300 others wait. The test counts the threads Go had to start: a handful is fine, one each is not.
+84-92 | A failure leaves no lock behind | The folder doesn't exist, so locking fails. The second try must fail in the same way and not hang.
+93-109 | No lock through a link | Puts a link where the lock file should be. Locking must fail, and the file behind the link must not appear. ||go `t.Skip` leaves a test out, here on Windows, where ordinary users can't make links.
 @ internal/filelock/lock_unix.go
-1-18 | Linux and macOS | Uses the system call `flock`. If a signal interrupts the wait (`EINTR`), it simply tries again.
+1-20 | Linux and macOS | Uses the system call `flock`. If a signal interrupts the wait (`EINTR`), it simply tries again. `noFollow` makes opening a link an error. ||why An administrator may create any file. Somebody could put a link with the right name in the folder and let the administrator's command create a file somewhere else.
 @ internal/filelock/lock_windows.go
 1-15 | Windows: find the functions | Go's standard library doesn't offer Windows file locks directly, so these lines look them up in `kernel32.dll`.
-16-28 | Lock and unlock | Locks one byte at the start of the file. By agreement, whoever holds that byte holds the lock. `r == 0` is how Windows reports failure.
+16-30 | Lock and unlock | Locks one byte at the start of the file. By agreement, whoever holds that byte holds the lock. `r == 0` is how Windows reports failure.
 @ internal/filelock/lock_other.go
-1-12 | No lock available | On other systems it returns an error rather than pretending. ||why Pretending to lock would lose customers' data now and then. An honest error is noticed at once.
+1-14 | No lock available | On other systems it returns an error rather than pretending. ||why Pretending to lock would lose customers' data now and then. An honest error is noticed at once.
 @ server/registry.go
-1-16 | The seller's customer list | A simple JSON file instead of a database. For a small seller that is enough, and you can open it in any editor.
-17-34 | One customer | Their code, plan, paid-until date, how many computers they may use and which ones they have used so far. `Notes` stays with the seller. ||go `omitzero` leaves a time out of the JSON when it was never set.
-35-48 | Find by code | Cleans up the code the way fingerprints are cleaned, so lower-case letters and spaces are fine. A blank code never matches. ||go The list holds pointers (`[]*Customer`), so changing what you found changes the list itself.
-49-58 | Find by licence number | The same idea, but an exact match. Blank never matches here either.
-59-66 | Make an activation code | Ten random bytes become 16 characters in groups of four. That is 80 random bits, far too many to guess.
-67-70 | Registry: just a path | The path to the file. All the care is in the two functions below.
-71-99 | Load the list | A missing file means no customers yet. A damaged file is an error, and so is an empty (`null`) entry. ||why If a damaged file counted as empty, the next save would wipe out your customers.
-100-124 | Edit safely | Take the lock, load, change, save, release. If the change fails, or leaves an empty entry in the list, nothing is saved. ||why The server may be registering a computer at the same moment you record a payment. The lock makes sure both survive.
-125-155 | Save without a half-written file | Write a temporary file, make sure it reached the disk, then rename it over the old one. If anything fails, the temporary file is removed. `shareAccess` lets the new file keep the old one's owner. ||why Renaming swaps the whole file in one step. A power cut leaves either the old list or the new one, never half of each.
+1-17 | The seller's customer list | A simple JSON file instead of a database. For a small seller that is enough, and you can open it in any editor.
+18-35 | One customer | Their code, plan, paid-until date, how many computers they may use and which ones they have used so far. `Notes` stays with the seller. ||go `omitzero` leaves a time out of the JSON when it was never set.
+36-49 | Find by code | Cleans up the code the way fingerprints are cleaned, so lower-case letters and spaces are fine. A blank code never matches. ||go The list holds pointers (`[]*Customer`), so changing what you found changes the list itself.
+50-59 | Find by licence number | The same idea, but an exact match. Blank never matches here either.
+60-67 | Make an activation code | Ten random bytes become 16 characters in groups of four. That is 80 random bits, far too many to guess.
+68-71 | Registry: just a path | The path to the file. All the care is in the two functions below.
+72-101 | Load the list | A missing file means no customers yet. The invisible mark that some editors put in front is dropped. A damaged file is an error, and so is an empty (`null`) entry. ||why If a damaged file counted as empty, the next save would wipe out your customers.
+102-129 | Edit safely | Take the lock, make sure the server can use it too, load, change, save, release. If the change fails, or leaves an empty entry in the list, nothing is saved. ||why The server may be registering a computer at the same moment you record a payment. The lock makes sure both survive.
+130-141 | Who may use the list? | Looks at the list, or at its folder when there is no list yet. New files follow that example.
+142-169 | Save without a half-written file | Write a temporary file, make sure it reached the disk, then rename it over the old one. If anything fails, the temporary file is removed. `shareList` lets the new file keep the old one's owner. ||why Renaming swaps the whole file in one step. A power cut leaves either the old list or the new one, never half of each.
 @ server/access_unix.go
-1-20 | Give the file back to its owner | A renamed file belongs to whoever wrote it. If an administrator records a payment, the list would suddenly belong to the administrator, and the server couldn't open it. So the new file and the lock get the owner of the old file. ||go `syscall.O_NOFOLLOW` refuses to open a link. ||why The administrator may change any file. In a folder that others can write to, a link with the right name could point to something important.
-21-32 | Owner first, then permissions | Tries to set the owner and group, or at least the group. Only if that worked does it copy the permissions. It is a best effort: a failure here never stops the save.
+1-18 | Give the list back to its owner | A file belongs to whoever wrote it. If an administrator records a payment, the new list would belong to the administrator, and the server couldn't open it. So it gets the owner and the permissions of the old one. The very first list gets the owner of its folder.
+19-43 | The lock too, but carefully | The lock goes to the same owner. Only people who may change the list may open it, because whoever opens it could hold it for ever and keep the server waiting. ||go `syscall.O_NOFOLLOW` refuses to open a link. `write<<1` moves the "may write" bits to where the "may read" bits are. ||why The administrator may change any file. In a folder that others can write to, somebody could give an important file a second name, `customers.json.lock`. So a file with more than one name is left alone.
+44-57 | Owner first, then permissions | Tries to set the owner and group, or at least the group. Only if that worked does it set the permissions. It is a best effort: a failure here never stops the save.
 @ server/access_other.go
-1-9 | Nothing to do on Windows | There, a new file takes over the access rules of its folder.
+1-11 | Nothing to do on Windows | There, a new file takes over the access rules of its folder.
 @ server/server.go
 1-21 | The seller's licence server | A small web server you run. It answers with ordinary signed licence files, so the app checks them exactly like emailed ones.
 22-38 | Every way to say no | Each reason has a short code and an HTTP status number. The comments explain when it happens. ||go A `map` looks things up: give it a `Reason`, get a number.
@@ -64,9 +67,9 @@
 187-210 | Small helpers | Send a refusal, write to the log if there is one, and get the time. Each has a sensible default when a setting is empty.
 211-218 | Is this address blocked? | Yes, if it has ten failures and the ten minutes aren't over.
 219-236 | Count a failure | Starts a new count, or adds one. At 10,000 addresses it throws all counts away and begins again. ||why Each failure holds the lock, so it must be quick. Searching 10,000 entries for old ones every time would slow down every customer.
-237-254 | Who is really asking? | Behind a proxy, every request seems to come from the proxy. So when the connection comes from this computer or a private network, the last entry of the `X-Forwarded-For` header is used. New-style (IPv6) addresses are cut to their first half. ||why Anyone can send that header. Trusting it from strangers would let them dodge the limit by inventing addresses. And one home connection owns billions of IPv6 addresses, which all share that first half.
-255-267 | Read an address | Accepts an address with or without a port and brings it into one form, so that the same computer always counts as the same. ||go `net/netip` is the standard library's package for internet addresses. The second result says whether the text was one.
-268-273 | Send JSON | Sets the content type and status, then writes the value. The final error is ignored, because there's nobody left to tell.
+237-257 | Who is really asking? | Behind a proxy, every request seems to come from the proxy. So when the connection comes from this computer, a private network or a VPN, the last entry of the `X-Forwarded-For` header is used. New-style (IPv6) addresses are cut to their first half. ||why Anyone can send that header. Trusting it from strangers would let them dodge the limit by inventing addresses. And one home connection owns billions of IPv6 addresses, which all share that first half.
+258-270 | Read an address | Accepts an address with or without a port and brings it into one form, so that the same computer always counts as the same. ||go `net/netip` is the standard library's package for internet addresses. The second result says whether the text was one.
+271-276 | Send JSON | Sets the content type and status, then writes the value. The final error is ignored, because there's nobody left to tell.
 @ example_test.go
 1-11 | An example that can't go stale | This file is documentation that also runs as a test. ||go Files ending in `_test.go` are only used by `go test`. The package name `licensing_test` means it sees only the public parts, like a real user.
 12-29 | The seller signs | Describe a product, make a key, sign a licence. This is the seller's whole job in 15 lines.
@@ -127,15 +130,16 @@
 51-81 | Activating | Wrong code, blank code, bad fingerprint: refused. The right code, typed sloppily: accepted. A second computer when only one is allowed: refused.
 82-107 | Paying, renewing, suspending | A new date saved while the server runs shows up in the next renewal. A suspended customer is refused, with the seller's own message.
 108-127 | When something breaks | The customer sees a general message and the log gets the details. A damaged list is left as it is.
-128-187 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help, and neither does switching between IPv6 addresses of one connection. After ten minutes it works again. The end checks that a flood of addresses can't fill the memory.
-188-197 | Typed by hand | The seller wrote the computer's code into the list in lower-case and with spaces. It still counts as the same computer.
-198-206 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
-207-240 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. A customer who gives up waiting sees the same kind of error, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
-241-272 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
+128-189 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help, and neither does switching between IPv6 addresses of one connection. After ten minutes it works again. The end checks that a flood of addresses can't fill the memory.
+190-200 | Saved by an editor | The list may be edited by hand, so it must also load when the editor added its invisible mark.
+201-210 | Typed by hand | The seller wrote the computer's code into the list in lower-case and with spaces. It still counts as the same computer.
+211-219 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
+220-253 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. A customer who gives up waiting sees the same kind of error, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
+254-285 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
 @ server/access_unix_test.go
-1-34 | Who may open the list | Saves a list and reads the owner and the permissions back from the system. A new list is for its creator only.
-35-48 | The owner stays | Changes the permissions, saves again and expects them to be kept, on the list and on the lock. When the administrator runs it, it also checks that the files go back to their owner.
-49-63 | A link gets nothing | Puts a link where the lock should be. The file it points to must keep its own permissions.
+1-24 | Two helpers | `checkAccess` reads the owner and the permissions of a file back from the system. `addOne` is the smallest edit there is.
+25-60 | The owner stays | First an edit that fails: even then the lock must go to the right owner. Then the list gets four different permissions, and after saving twice the list and the lock must have the expected ones. When the administrator runs it, it also checks that both files go back to their owner.
+61-81 | A second name gets nothing | Gives another file a second name, the name of the lock. Its own permissions must stay as they are.
 @ .github/workflows/ci.yml
 1-9 | The robot that checks every push | On each push or pull request, GitHub starts fresh computers and runs the steps below. The robot may only read the repository.
 10-27 | Every test, on three systems | The same steps run on Linux, Windows and macOS: download the code, install the Go version named in `go.mod`, look for suspicious code with `go vet`, run the tests. `fail-fast: false` lets the other systems finish when one fails. ||why Each system has its own way to read a computer's ID and to lock a file. Only a real Windows computer can show that the Windows code works.

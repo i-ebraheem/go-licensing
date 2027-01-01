@@ -14,6 +14,8 @@ var (
 
 const lockfileExclusiveLock = 2
 
+const noFollow = 0 // only administrators can make links
+
 func lockFile(f *os.File) error {
 	var ol syscall.Overlapped
 	if r, _, err := procLockFileEx.Call(f.Fd(), lockfileExclusiveLock, 0, 1, 0, uintptr(unsafe.Pointer(&ol))); r == 0 {

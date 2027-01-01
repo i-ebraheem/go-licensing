@@ -235,12 +235,15 @@ func (s *Server) failed(addr string) {
 	c.n++
 }
 
+// shared is the range of addresses that VPNs such as Tailscale use.
+var shared = netip.MustParsePrefix("100.64.0.0/10")
+
 // clientAddr is the address whose failures count together. A connection from
 // this machine or a private network comes from a proxy, which adds the client to
 // the end of X-Forwarded-For; from anywhere else that header proves nothing.
 func clientAddr(r *http.Request) string {
 	peer, ok := parseAddr(r.RemoteAddr)
-	if !ok || peer.IsLoopback() || peer.IsPrivate() { // !ok: a Unix socket
+	if !ok || peer.IsLoopback() || peer.IsPrivate() || peer.IsLinkLocalUnicast() || shared.Contains(peer) { // !ok: a Unix socket
 		all := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 		if last, ok := parseAddr(strings.TrimSpace(all[len(all)-1])); ok {
 			peer = last

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"runtime/pprof"
 	"strconv"
 	"sync"
@@ -87,5 +88,22 @@ func TestLockFails(t *testing.T) {
 		if _, err := Lock(path); err == nil {
 			t.Fatal("locked a file in a missing folder")
 		}
+	}
+}
+
+func TestLockFollowsNoLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("only administrators can make links")
+	}
+	dir := t.TempDir()
+	target, path := filepath.Join(dir, "target"), filepath.Join(dir, "lock")
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Lock(path); err == nil {
+		t.Error("locked through a link")
+	}
+	if _, err := os.Lstat(target); err == nil {
+		t.Error("made the file that the link points to")
 	}
 }

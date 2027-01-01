@@ -36,11 +36,12 @@ The seller's licence server for online activation, and the customer list behind 
 - Change the list only through `Registry.Edit`, which holds the lock `<Path>.lock` while it loads, edits and saves. `[registry.go:Registry.Edit]`
 - When `edit` returns an error, nothing is saved. `[registry.go:Registry.Edit]`
 - Never call `Edit` inside `edit`: it blocks forever. `[registry.go:Registry.Edit]`
-- A saved list and its lock file keep the owner, group and mode of the list before, as far as the OS allows: root hands both back to their owner, and another user needs a shared group. A new list has mode 0600 and belongs to whoever creates it. Not on Windows, where files follow their folder. `[access_unix.go:shareAccess]` `[access_other.go:shareAccess]` `[registry.go:Registry.save]`
-- `shareAccess` works on open files and follows no link, because root may run it in a folder that another user can write to. `[access_unix.go:shareAccess]`
+- A saved list keeps the owner, group and mode of the list before, as far as the OS allows: root hands it back to its owner, and another user needs a shared group. A first list goes to the owner of its folder with mode 0600. Not on Windows, where files follow their folder. `[registry.go:Registry.access]` `[access_unix.go:shareList]` `[access_other.go:shareList]`
+- The lock file gets the same owner before the edit runs, so a failed edit does not lock the server out. Only those who may write the list may open it. `[registry.go:Registry.Edit]` `[access_unix.go:shareLock]`
+- `shareLock` works on an open regular file, follows no link and skips a file with a second name, because root may run it in a folder that another user can write to. `[access_unix.go:shareLock]`
 - Saving drops the fields of the file that `Customer` does not have. `[registry.go:Registry.Edit]`
 - Saving is atomic: temporary file, sync, rename. `[registry.go:Registry.save]`
-- A missing file is an empty list; a damaged file or a null entry is an error, and so is a blank `Path`. `Edit` does not save a null entry either. `[registry.go:Registry.Load]` `[registry.go:Customers.check]`
+- A missing file is an empty list; a damaged file or a null entry is an error, and so is a blank `Path`. A byte order mark is ignored. `Edit` does not save a null entry either. `[registry.go:Registry.Load]` `[registry.go:Customers.check]`
 - A blank code or licence ID never matches a customer. `[registry.go:Customers.ByCode]` `[registry.go:Customers.ByLicense]`
 - Only activation registers a machine, up to `Customer.Machines`. A registered machine can activate again without using another place, and a disabled customer is always refused. `[server.go:register]`
 - A machine stays registered when signing fails afterwards. `[server.go:Server.answer]`
@@ -50,7 +51,7 @@ The seller's licence server for online activation, and the customer list behind 
 - `Server.Now` sets the clock of the failure limit and `LastSeen`, not a licence's issue time. `[server.go:Server.Now]`
 - An address with 10 unknown codes or licence IDs within 10 minutes is refused until that window ends. IPv6 clients count per /64. `[server.go:maxFails]` `[server.go:failWindow]` `[server.go:Server.blocked]` `[server.go:clientAddr]`
 - At most 10,000 addresses are counted; one more clears all counts. `[server.go:maxAddrs]` `[server.go:Server.failed]`
-- `X-Forwarded-For` counts only when the connection comes from a loopback or private address or a Unix socket, and then only its last entry, if that is an IP address. `[server.go:clientAddr]`
+- `X-Forwarded-For` counts only when the connection comes from a loopback, private, link-local or `100.64.0.0/10` address or a Unix socket, and then only its last entry, if that is an IP address. `[server.go:clientAddr]` `[server.go:shared]`
 - Request bodies are read up to 4 KiB. `[server.go:Server.answer]`
 - The handler speaks plain HTTP: put HTTPS in front. `[server.go:Server.Handler]`
 

@@ -156,6 +156,8 @@ func TestFailureLimit(t *testing.T) {
 		{"1.1.1.1:5", "2.2.2.2", 429}, // the header counts only from a local proxy
 		{"172.17.0.1:1", "1.1.1.1", 429},
 		{"172.17.0.1:1", "2.2.2.2", 200},
+		{"100.64.0.1:1", "1.1.1.1", 429},
+		{"[fe80::1%eth0]:1", "1.1.1.1", 429},
 		{"@", "1.1.1.1:443", 429}, // a proxy on a Unix socket
 		{"@", "2.2.2.2", 200},
 		{"[::ffff:1.1.1.1]:5", "", 429},
@@ -183,6 +185,17 @@ func TestFailureLimit(t *testing.T) {
 	}
 	if n := len(s.fails); n > maxAddrs {
 		t.Errorf("counts %d addresses, want at most %d", n, maxAddrs)
+	}
+}
+
+// Some editors save an invisible mark in front of the text.
+func TestListSavedByAnEditor(t *testing.T) {
+	r := Registry{filepath.Join(t.TempDir(), "customers.json")}
+	if err := os.WriteFile(r.Path, []byte("\ufeff[{\"code\":\"A\"}]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := r.Load(); err != nil || len(l) != 1 {
+		t.Errorf("%d customers, %v", len(l), err)
 	}
 }
 

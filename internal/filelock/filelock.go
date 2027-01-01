@@ -13,12 +13,13 @@ import (
 var queues sync.Map
 
 // Lock blocks until this caller holds the lock on path (created if missing).
-// Call unlock once to release it.
+// Call unlock once to release it. On Unix a symbolic link is an error: root may
+// lock a file in a folder where somebody else can put one.
 func Lock(path string) (unlock func(), err error) {
 	q, _ := queues.LoadOrStore(path, new(sync.Mutex))
 	queue := q.(*sync.Mutex)
 	queue.Lock()
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|noFollow, 0o600)
 	if err != nil {
 		queue.Unlock()
 		return nil, err

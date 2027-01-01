@@ -9,6 +9,7 @@ An exclusive lock between processes, held on a file. The [server](../../server/C
 ## Invariants
 - The lock is exclusive on every supported OS: `LOCK_EX` on Unix, `LOCKFILE_EXCLUSIVE_LOCK` on Windows. `[lock_unix.go:lockFile]` `[lock_windows.go:lockfileExclusiveLock]`
 - A `flock` interrupted by a signal (`EINTR`) is retried, not reported as an error. `[lock_unix.go:lockFile]`
+- On Unix a symbolic link at `path` is an error, so a planted link cannot make root create or lock another file. `[lock_unix.go:noFollow]` `[filelock.go:Lock]`
 - When locking fails, the file is closed and no `unlock` function is returned. `[filelock.go:Lock]`
 - An OS without support (including AIX and Solaris) gets an error, never a lock that does nothing. `[lock_other.go:lockFile]`
 - The OS releases the lock when the process dies, so a leftover lock file is harmless. `[filelock.go:package filelock]`
