@@ -1,2 +1,4 @@
 *.key
 *.license
+customers.json*
+.customers-*

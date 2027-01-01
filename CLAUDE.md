@@ -84,7 +84,7 @@ The application passes the text from `online.Client` to `Manager.Activate`; `onl
 - The module has no dependencies outside the standard library. `[go.mod:module]`
 - It must build without cgo for Linux and Windows. `[.github/workflows/ci.yml:CGO_ENABLED]`
 - After a code change, update the notes in `docs/onboarding` and rebuild the guide in the same change. `[docs/onboarding/build.py:notes]`
-- Never commit signing keys or customers' licence files. `[.gitignore:*.key]` `[.gitignore:*.license]`
+- Never commit signing keys, customers' licence files or a customer list. `[.gitignore:*.key]` `[.gitignore:*.license]` `[.gitignore:customers.json*]`
 
 ## Global Side Effects
 - Network: only `online` sends requests, and only `server` provides an HTTP handler. `[online/online.go:Client.ask]` `[server/server.go:Server.Handler]`
