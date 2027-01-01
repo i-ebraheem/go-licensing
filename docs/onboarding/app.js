@@ -1,40 +1,13 @@
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('golic.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('golic.'+k,JSON.stringify(v))}catch{}}};
 const F=Object.fromEntries(DATA.files.map(f=>[f.path,f]));
-const LESSONS=[
- ['read1','The product','What the module is and the values that describe one product.',['go.mod','.gitignore','product.go'],
-  [['You change TrialSalt after selling the app. What happens?',['Nothing, it only affects new customers','Existing trial records fail their check','Old licence files stop opening'],1,'The seal on each stored trial was made with the old salt, so it no longer matches and the trial counts as edited. Licence files depend on other values.'],
-   ['Why does New stop the program when a value is blank?',['Go requires it','To save memory','It is a programming mistake, best found on day one'],2,'A blank salt would still seem to work. Stopping at once means the mistake never reaches a customer.']]],
- ['read2','The licence','What is inside a licence, and how it is signed and checked.',['license.go'],
-  [['A customer changes the company name in their file. What does Verify return?',['ErrSignature','ErrMalformed','ErrProduct'],0,'The file is still well-formed, but the signature was made for different bytes.'],
-   ['Which function must you never use to unlock something?',['Sign','Verify','Parse'],2,'Parse reads the file without checking the signature. It is only for showing what a file claims.']]],
- ['read3','The computer','How one computer gets its own short code on each system.',['fingerprint.go','machine_linux.go','machine_windows.go','machine_darwin.go','machine_other.go'],
-  [['A customer reads you their code in lower-case, without dashes. Does it work?',['Yes, it is cleaned up first','No, it must match exactly'],0,'NormalizeFingerprint makes it upper-case and drops everything that is not a letter or digit.'],
-   ['Two of your products run on the same PC. What do they show?',['The same fingerprint','Different fingerprints'],1,'Each product adds its own salt before hashing.']]],
- ['read4','The trial','A start date that nobody can quietly edit.',['trial.go'],
-  [['Someone moves the trial start date forward in the database. What happens?',['They get more days','The app deletes the record','The trial ends at once'],2,'The seal no longer matches the date, so the record counts as tampered with and the app becomes read-only.']]],
- ['read5','The verdict','The heart of the project: from facts to one clear answer.',['status.go'],
-  [['A subscription has expires_at 2026-06-30. What is the state on 30 June?',['licensed','expired','trial'],0,'The rule is "today is after the expiry date". The last day still belongs to the customer.'],
-   ['The licence is fine, but the clock is three days behind. What does the app do?',['It works as normal','It becomes read-only until the date is right','It switches to the trial'],1,'The state stays "licensed", but ClockBack is set and that makes any state read-only.']]],
- ['read6','The manager','Connecting the rules to a real app with a database.',['manager.go'],
-  [['A build contains a mistyped public key. What should happen?',['Licensing is switched off','The app runs a trial','NewManager returns an error and the app should not start'],2,'If a typing mistake switched licensing off, you would ship the app for free without noticing.'],
-   ['Why does Status release its lock before loading from the database?',['So slow database work does not block every other request','Because Go requires it','To save memory'],0,'The comment in the code says it: the store may have to wait for a connection.']]],
- ['read7','The seller\'s desk','Keys, licence numbers and plans.',['seller/seller.go'],
-  [['What does a lifetime licence limit?',['How long the app runs','Which app versions it covers','Nothing at all'],1,'It has no expiry date, but it only covers versions released up to its date.']]],
- ['read8','Asking online','How an app fetches its licence with a code.',['online/online.go'],
-  [['The internet is down when the app tries to renew. What should it do?',['Lock the app','Keep the current licence','Start a trial'],1,'ErrOffline says nothing about the licence. Only a clear refusal does.']]],
- ['read9','The licence server','The seller\'s customer list and the server that answers apps.',['internal/filelock/filelock.go','internal/filelock/lock_unix.go','internal/filelock/lock_windows.go','internal/filelock/lock_other.go','server/registry.go','server/server.go'],
-  [['A customer may use one computer and activates it twice. What happens?',['The second try is refused','It works both times'],1,'A computer that is already in the list is always accepted. Only new ones need a free place.'],
-   ['Why does save write a second file and rename it?',['So a crash never leaves half a list','To keep a backup','It is faster'],0,'A rename swaps the whole file in one step.']]],
- ['read10','The tests','Proof that all of the above is true, and the best examples of how to use it.',['example_test.go','licensing_test.go','status_test.go','features_test.go','compat_test.go','manager_test.go','seller/seller_test.go','server/server_test.go'],
-  [['You tidy up the code and TestRecordsOfV010 fails. What do you do?',['Update the values in the test','Delete the test','Undo or fix your change'],2,'Those values are like the ones customers already have. The code has to keep accepting them.']]],
- ['read11','The robot','What runs automatically on every push.',['.github/workflows/ci.yml'],
-  [['Does the robot run the tests on Windows?',['Yes','No, it only checks that the Windows code compiles'],1,'So a real Windows computer still has to be checked by a person.']]],
-].map(([id,t,d,files,quiz])=>({id,t,d,files,quiz,n:files.reduce((a,p)=>a+F[p].n,0)}));
+const LESSONS=CONTENT.lessons.map(l=>({...l,t:l.title,d:l.text,n:l.files.reduce((a,p)=>a+F[p].n,0)}));
 const PAGES=[
  {id:'start',t:'Welcome'},{id:'problem',t:'The problem',d:'Why this project exists, told without code.'},{id:'ideas',t:'The key ideas',d:'Seven words and two labs. Try to forge a licence.'},
  {id:'map',t:'The map',d:'Which file does what, and where it runs.'},{id:'life',t:'The life of a licence',d:'Ten steps from a new key to a renewal.'},{id:'play',t:'The rules playground',d:'Change the situation and watch the answer change.'},
  {id:'go',t:'Just enough Go',d:'Skip this if you already know the language.'},...LESSONS.map(l=>({...l,lesson:l})),{id:'practice',t:'Try it yourself',d:'Commands, things to break, things to build.'}];
+// build.py shortens the links in the code to <a=NUMBER CLASS>: an entry of DATA.links
+const links=c=>c.replace(/<a=(\d+) (\w)>/g,(_,i,k)=>{const [p,l,sig]=DATA.links[i];return `<a class="${k}" href="#code:${p}:${l}" title="${esc(sig).replace(/"/g,'&quot;')}&#10;${p}, line ${l}">`});
 const lessonOf=p=>LESSONS.find(l=>l.files.includes(p));
 let done=new Set(store.get('done',[]));
 
@@ -67,12 +40,12 @@ function lesson(l){
   let h=`<h1>${l.t}</h1><p class="lead">${l.d}</p><p>${l.files.length===1?'1 file':l.files.length+' files'}, ${l.n} lines. Press <kbd>J</kbd> and <kbd>K</kbd> to move between notes.</p>`;
   if(l.files.length>1)h+=`<div class="chips">${l.files.map(p=>`<a class="btn mono" href="#code:${p}:1">${p.split('/').pop()}</a>`).join('')}</div>`;
   for(const p of l.files){const f=F[p];h+=`<div class="file"><div class="fhead"><h2>${p}</h2><span>${f.n} lines</span></div>`;
-    for(const s of f.segs){h+=`<article class="stop" data-f="${p}" data-a="${s.a}"><div class="say"><h3>${s.h.replace(/</g,'&lt;')}</h3><p>${s.t}</p>${s.x.map(([k,t])=>`<div class="aside ${k}"><b class="k">${LABEL[k]}</b>${t}</div>`).join('')}</div><pre class="code">${s.c.map((c,i)=>`<span class="ln" data-l="${s.a+i}"><b>${s.a+i}</b><span>${c||' '}</span></span>`).join('')}</pre></article>`}
+    for(const s of f.segs){h+=`<article class="stop" data-f="${p}" data-a="${s.a}"><div class="say"><h3>${s.h.replace(/</g,'&lt;')}</h3><p>${s.t}</p>${s.x.map(([k,t])=>`<div class="aside ${k}"><b class="k">${LABEL[k]}</b>${t}</div>`).join('')}</div><pre class="code">${s.c.map((c,i)=>`<span class="ln" data-l="${s.a+i}"><b>${s.a+i}</b><span>${links(c)||' '}</span></span>`).join('')}</pre></article>`}
     h+='</div>'}
-  h+=`<section class="sheet"><h2>Check yourself</h2>${l.quiz.map((q,i)=>`<div class="q" data-q="${i}"><h3>${q[0]}</h3>${q[1].map((o,j)=>`<button class="opt" data-j="${j}">${o}</button>`).join('')}<p role="status"></p></div>`).join('')}</section>`;
+  h+=`<section class="sheet"><h2>Check yourself</h2>${l.quiz.map((q,i)=>`<div class="q" data-q="${i}"><h3>${q.q}</h3>${q.options.map((o,j)=>`<button class="opt" data-j="${j}">${o}</button>`).join('')}<p role="status"></p></div>`).join('')}</section>`;
   return h;
 }
-function wireQuiz(l){$$('.q').forEach(el=>{const q=l.quiz[el.dataset.q];$$('.opt',el).forEach(b=>b.onclick=()=>{$$('.opt',el).forEach(x=>x.classList.remove('right','wrong'));const ok=+b.dataset.j===q[2];b.classList.add(ok?'right':'wrong');$('p',el).textContent=ok?'Right. '+q[3]:'Not quite. Try another answer.'})})}
+function wireQuiz(l){$$('.q').forEach(el=>{const q=l.quiz[el.dataset.q];$$('.opt',el).forEach(b=>b.onclick=()=>{$$('.opt',el).forEach(x=>x.classList.remove('right','wrong'));const ok=+b.dataset.j===q.answer;b.classList.add(ok?'right':'wrong');$('p',el).textContent=ok?'Right. '+q.why:'Not quite. Try another answer.'})})}
 
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const V={
@@ -80,27 +53,12 @@ const V={
   $('#route').innerHTML=PAGES.slice(1).map(p=>`<li><a href="#${p.id}"><b>${p.t}</b></a><p>${p.d}${p.lesson?` ${p.lesson.n} lines.`:''}</p></li>`).join('')},
  ideas(){labs()},
  map(){
-  const N={app:[['manager.go','connects rules to your app'],['machine_linux.go','asks the system who it is','and three more, one per system'],['online/online.go','fetches a licence by code']],
-   sell:[['seller/seller.go','keys, numbers, plans'],['server/registry.go','the customer list'],['server/server.go','answers apps online'],['internal/filelock/filelock.go','one editor at a time']],
-   core:[['product.go','describes one product'],['license.go','signs and checks files'],['fingerprint.go','names a computer'],['trial.go','the sealed start date'],['status.go','decides what is allowed']]};
-  const J={'manager.go':'The part your app talks to. It starts the trial, activates licences, watches the clock and answers "what may we do right now?".','machine_linux.go':'Each operating system keeps its own ID in a different place. There is one file for each system.','online/online.go':'Optional. Sends an activation code to the seller\'s server and gets a licence file back.',
-   'seller/seller.go':'Helpers for the tool that makes licences: key files, licence numbers and what each plan means.','server/registry.go':'The seller\'s customers in a JSON file, saved so carefully that nothing gets lost.','server/server.go':'Optional. A small web server that gives each customer their licence.','internal/filelock/filelock.go':'Makes sure two programs never change the customer list at the same moment.',
-   'product.go':'The name, salts and periods of the product you sell. Everything else starts from here.','license.go':'What a licence contains, how it is signed and how a signature is checked.','fingerprint.go':'Turns a computer\'s ID into a short code that people can read out.','trial.go':'When the trial began, with a seal so the date can\'t be edited unnoticed.','status.go':'The most important file. It takes all the facts and returns one answer.'};
-  $$('[data-n]').forEach(b=>b.innerHTML=N[b.dataset.n].map(([p,d])=>`<button class="node" data-p="${p}" aria-pressed="false">${p.split('/').pop()}<small>${d}</small></button>`).join(''));
+  const N=CONTENT.map,J=Object.fromEntries(Object.values(N).flat().map(n=>[n.path,n.job]));
+  $$('[data-n]').forEach(b=>b.innerHTML=N[b.dataset.n].map(({path:p,text:d})=>`<button class="node" data-p="${p}" aria-pressed="false">${p.split('/').pop()}<small>${d}</small></button>`).join(''));
   const pick=p=>{$$('.node').forEach(n=>n.setAttribute('aria-pressed',n.dataset.p===p));const l=lessonOf(p);$('#job').innerHTML=`<h3 class="mono">${p}</h3><p>${J[p]}</p><p><a href="#code:${p}:1">Read it line by line</a> in lesson ${LESSONS.indexOf(l)+1}, ${l.t}.</p>`};
   $$('.node').forEach(n=>n.onclick=()=>pick(n.dataset.p));pick('status.go')},
  life(){
-  const S=[
-   ['The seller makes two keys','This happens once. The private key stays with the seller and signs licences. The public key can only check them.','seller/seller.go',24,'CreateKey',{}],
-   ['The public key goes into the app','It is built into every copy. It isn\'t secret, so it doesn\'t matter that customers have it.','manager.go',40,'Options.Keys',{pub:1}],
-   ['The customer starts the app: the trial begins','The start date is saved with a seal. Everything works for 14 days in this example.','manager.go',102,'EnsureTrial',{pub:1,s:'trial'}],
-   ['The customer sends their computer\'s code','They read it from the screen, over the phone or in a message. It says nothing private about the computer.','fingerprint.go',25,'Fingerprint',{pub:1,s:'trial',fp:1}],
-   ['The seller signs a licence','Name, dates and the computer\'s code go in. The private key adds a signature.','license.go',153,'Sign',{pub:1,s:'trial',fp:1,env:1}],
-   ['The licence travels to the customer','By email, on a USB stick or through the licence server. The way doesn\'t matter, because the file protects itself.','online/online.go',45,'Client.Activate',{pub:1,s:'trial',env:2}],
-   ['The app checks it and saves it','Is the signature right? Is it for this computer? Is it newer than the one we have? Then it goes into the database.','manager.go',202,'Manager.Activate',{pub:1,s:'licensed',env:3}],
-   ['Every hour, the app writes down the time','If someone sets the clock back later, the app knows, because it has already seen a later time.','manager.go',129,'Touch',{pub:1,s:'licensed',env:3,clock:1}],
-   ['The subscription runs out','The app becomes read-only. Nothing is deleted. Some days later only export and backup are left.','status.go',132,'evaluate',{pub:1,s:'expired',env:3,clock:1}],
-   ['The customer pays, and a newer licence arrives','It replaces the old one, and everything works again. An older file would be refused.','manager.go',214,'Manager.Activate',{pub:1,s:'licensed',env:3,clock:1}]];
+  const S=CONTENT.life;
   const key=(x,y,c,t)=>`<g transform="translate(${x} ${y})"><circle r="13" fill="none" stroke="${c}" stroke-width="6"/><path d="M13 0H56M43 0V12M53 0V15" stroke="${c}" stroke-width="6" fill="none"/><text x="-14" y="38" font-size="15">${t}</text></g>`;
   $('#scene').innerHTML=`<rect x="20" y="30" width="290" height="270" rx="16" fill="var(--well)" stroke="var(--line)" stroke-width="2"/><text x="42" y="66" font-size="20" font-weight="700">The seller</text>${key(66,112,'var(--stamp)','Private key')}
    <g class="mv" id="pub">${key(186,112,'var(--go)','Public key')}</g>
@@ -112,19 +70,14 @@ const V={
   let k=0;const LT={off:['var(--mute)','Not started yet'],trial:['var(--info)','Trial: everything works'],licensed:['var(--go)','Licensed: everything works'],expired:['var(--warn)','Expired: read-only']};
   const mv=(id,x,y,o=1)=>{const e=$(id);e.style.transform=`translate(${x}px,${y}px)`;e.style.opacity=o};
   $('#ld').innerHTML=S.map((_,i)=>`<button aria-label="Step ${i+1}">${i+1}</button>`).join('');
-  const show=i=>{k=i;const [t,d,p,n,fn,o]=S[i];$('#lifeText').innerHTML=`<h2>${i+1}. ${t}</h2><p class="lead">${d}</p><p>In the code: <a href="#code:${p}:${n}"><code>${fn}</code></a> in ${p}</p>`;
+  const show=i=>{k=i;const {title:t,text:d,at,line,scene:o}=S[i],[p,fn]=at.split(':');$('#lifeText').innerHTML=`<h2>${i+1}. ${t}</h2><p class="lead">${d}</p><p>In the code: <a href="#code:${p}:${line}"><code>${fn}</code></a> in ${p}</p>`;
    mv('#pub',o.pub?390:0,0);mv('#fpg',o.fp?48:540,o.fp?166:148,o.fp?1:i<2?0:i===2?.0:0);if(i===3)mv('#fpg',48,166,1);mv('#env',[100,100,370,662][o.env||0],[208,208,120,96][o.env||0],o.env?1:0);$('#clk').style.opacity=o.clock?1:0;
    const [c,tx]=LT[o.s||'off'];$('#lamp').setAttribute('fill',c);$('#lampt').textContent=tx;$$('#ld button').forEach((b,j)=>j===i?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));$('#lp').disabled=!i;$('#ln').disabled=i===S.length-1};
   $$('#ld button').forEach((b,i)=>b.onclick=()=>show(i));$('#lp').onclick=()=>show(k-1);$('#ln').onclick=()=>show(k+1);show(0)},
  play(){playground()},
  practice(){
   $$('.cmd').forEach(c=>{const b=document.createElement('button');b.textContent='Copy';b.onclick=async()=>{const t=$('span',c).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{const r=document.createRange();r.selectNodeContents($('span',c));getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1500)};c.append(b)});
-  const B=[['Take away the customer\'s last day','status.go',136,'today > p.ExpiresAt','today >= p.ExpiresAt','TestEvaluateLicence and TestExportOnlyStage','The tables contain the last day itself. A subscription that ends on 30 June must still work on 30 June.'],
-   ['Let the clock mark move backwards','manager.go',135,'if now.After(r.LastSeen) {','if true {','TestManagerClock','The mark would follow the clock back, and the trial could be stretched for ever.'],
-   ['Forget the product\'s label when signing','license.go',148,'append([]byte(pr.cfg.SignContext), body...)','append([]byte(nil), body...)','TestOtherProduct, TestRequireMachine and TestRecordsOfV010','Signatures would no longer be tied to one product, and licences already sold would stop working.'],
-   ['Leave out the fingerprint salt','fingerprint.go',33,'pr.cfg.FingerprintSalt + id','id','TestFingerprint and TestRecordsOfV010','Two products would share fingerprints, and every existing licence would name the wrong computer.'],
-   ['Remove the lock on the customer list','server/registry.go',101,'','','TestRegistryEditsAreNotLost','Twenty edits run at once. Without the lock, some overwrite each other and customers disappear.']];
-  $('#breaks').innerHTML=B.map(([t,p,n,a,b,f,w])=>`<div class="sheet" style="margin-top:14px"><h3>${t}</h3><p>In <a href="#code:${p}:${n}">${p}, line ${n}</a>, ${a?`change <code>${esc(a)}</code> to <code>${esc(b)}</code>.`:'delete everything from the <code>unlock, err :=</code> line to <code>defer unlock()</code>. Delete the <code>filelock</code> import too.'}</p><details><summary>Which tests fail, and why?</summary><p><b>${f}</b></p><p>${w}</p></details></div>`).join('')}
+    $('#breaks').innerHTML=CONTENT.breaks.map(({title:t,path:p,line:n,from:a,to:b,how,tests:f,why:w})=>`<div class="sheet" style="margin-top:14px"><h3>${t}</h3><p>In <a href="#code:${p}:${n}">${p}, line ${n}</a>, ${how||`change <code>${esc(a)}</code> to <code>${esc(b)}</code>.`}</p><details><summary>Which tests fail, and why?</summary><p><b>${f.join(', ')}</b></p><p>${w}</p></details></div>`).join('')}
 };
 
 /* labs */

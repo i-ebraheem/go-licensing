@@ -2,9 +2,10 @@
 """Builds index.html, the onboarding guide, from the module's source and the files here.
 
 After a code change: fix the line ranges and texts in notes-*.txt, then the pages that
-mention the change (template.html, app.js; rules.js mirrors status.go), and run
+mention the change (template.html, content.json; rules.js mirrors status.go), and run
     python3 docs/onboarding/build.py
-It fails when a file or line has no note. It cannot tell whether a note is still true."""
+It fails when a file or line has no note, when a file has no lesson, and when a page
+names code that is gone. It cannot tell whether a text is still true."""
 import base64, html, json, re, subprocess
 from pathlib import Path
 G = Path(__file__).parent; R = G.parent.parent
@@ -45,12 +46,12 @@ for f in files:
 
 # where every top-level name is declared: (package, name) -> [(path, line, is_method, text)]
 pkg = lambda p: str(Path(p).parent)
-defs, symbols = {}, []
+defs, symbols, members = {}, [], []
 def declare(p, i, name, method, text):
     defs.setdefault((pkg(p), name), []).append((p, i, method, text))
 for p, t in src.items():
     if not p.endswith('.go'): continue
-    test, block = p.endswith('_test.go'), False
+    test, block, owner = p.endswith('_test.go'), False, None
     for i, l in enumerate(t.splitlines(), 1):
         m = re.match(r'func (\((?:\w+ )?\*?(\w+)\) )?(\w+)', l) or None
         if m:
@@ -61,13 +62,24 @@ for p, t in src.items():
         m = re.match(r'(type|const|var) (\w+)', l)
         if m:
             if not test: declare(p, i, m[2], False, l.rstrip('{ ').rstrip())
-            symbols.append([m[2], p, i]); continue
+            symbols.append([m[2], p, i])
+            if re.search(r' (struct|interface) \{$', l): owner = m[2]
+            continue
         if re.match(r'(const|var) \($', l): block = True; continue
         if l == ')': block = False
+        if l == '}': owner = None
+        m = owner and re.match(r'\t(\w+)[ (]', l)
+        if m: members.append([f'{owner}.{m[1]}', p, i]); continue
         m = block and re.match(r'\t(\w+)\b.*=', l)
         if m:
             if not test: declare(p, i, m[1], False, l.strip())
             symbols.append([m[1], p, i])
+
+def line(p, name):
+    """The line where a page's PATH:Name is declared, such as manager.go:Options.Keys."""
+    at = [i for n, q, i in symbols + members if (n, q) == (name, p)]
+    if len(at) != 1: raise SystemExit(f'a page names {p}:{name}: {len(at)} declarations')
+    return at[0]
 
 def find(p, name, method):
     c = [d for d in defs.get((p, name), []) if d[2] == method]
@@ -75,6 +87,7 @@ def find(p, name, method):
 
 IMPORT = {'licensing': '.', 'seller': 'seller', 'online': 'online', 'filelock': 'internal/filelock'}
 STD = set("bytes context ed25519 hmac rand sha256 base32 base64 hex json errors fmt io log math net http httptest os exec filepath regexp runtime slices strings sync syscall testing time unsafe".split())
+links = {}  # (path, line, text) -> number; the page turns <a=NUMBER CLASS> into a link
 def golines(path):
     t = src[path]; toks = [(m.lastgroup, m[0]) for m in TOK.finditer(t)]
     out, line, prev, prev2, first = [''], 1, '', '', True
@@ -101,7 +114,7 @@ def golines(path):
         for j, part in enumerate(s.split('\n')):
             if j: out.append(''); line += 1
             h = esc(part)
-            if link: h = f'<a class="{cls}" href="#code:{link[0]}:{link[1]}" title="{html.escape(link[3])}&#10;{link[0]}, line {link[1]}">{h}</a>'
+            if link: h = f'<a={links.setdefault((link[0], link[1], link[3]), len(links))} {cls}>{h}</a>'
             elif cls and part: h = f'<i class="{cls}">{h}</i>'
             out[-1] += h
         prev2, prev, first = (prev, s, False)
@@ -121,21 +134,47 @@ for p in code:
     assert got == src[p].splitlines(), p
 for f in files:
     for s in f['segs']: s['c'] = code[f['path']][s['a']-1:s['b']]
-snip = {}
+
+def anchor(m):
+    p, n, sig = list(links)[int(m[1])]
+    return f'<a class="{m[2]}" href="#code:{p}:{n}" title="{html.escape(sig)}&#10;{p}, line {n}">'
+
 def snippet(m):
-    p, a, b = m[1], int(m[2]), int(m[3])
-    rows = ''.join(f'<span class="ln"><b>{i}</b><span>{code[p][i-1] or " "}</span></span>' for i in range(a, b+1))
+    """{{snip PATH Name}} is a whole declaration, {{snip PATH FIRST LAST}} a range of lines."""
+    p, a = m[1], m[2]
+    if m[3]: a, b = int(a), int(m[3])
+    else:
+        a = b = line(p, a); rows = src[p].splitlines()
+        if rows[a-1].endswith('{'): b = a + rows[a:].index('}') + 1
+    rows = ''.join(f'<span class="ln"><b>{i}</b><span>{re.sub(r"<a=([0-9]+) ([a-z])>", anchor, code[p][i-1]) or " "}</span></span>' for i in range(a, b+1))
     return f'<a class="src" href="#code:{p}:{a}">{p}, line {a}</a><pre class="code">{rows}</pre>'
 
-data = dict(files=files, symbols=symbols, total=sum(f['n'] for f in files))
+content = json.loads((G/'content.json').read_text())
+route = [p for l in content['lessons'] for p in l['files']]
+if sorted(route) != sorted(src): raise SystemExit(f'every file needs one place in the lessons: {set(route) ^ set(src) or "one is there twice"}')
+for n in sum(content['map'].values(), []):
+    if n['path'] not in src: raise SystemExit(f"the map names {n['path']}")
+for s in content['life']: s['line'] = line(*s['at'].split(':'))
+for b in content['breaks']:
+    t = src[b['path']]
+    if t.count(b['from']) != 1: raise SystemExit(f"{b['path']} must contain this once: {b['from']}")
+    b['line'] = t[:t.index(b['from'])].count('\n') + 1
+    for n in b['tests']:
+        if n not in [s[0] for s in symbols]: raise SystemExit(f'an exercise names {n}')
+
+data = dict(files=files, symbols=symbols, links=list(links), total=sum(f['n'] for f in files))
 font = lambda n: base64.b64encode((G/'fonts'/n).read_bytes()).decode()
 t = (G/'template.html').read_text()
-t = re.sub(r'\{\{snip (\S+) (\d+) (\d+)\}\}', snippet, t)
+t = re.sub(r'\{\{snip (\S+) (\S+?)(?: (\d+))?\}\}', snippet, t)
+t = re.sub(r'#code:([\w./-]+):([A-Za-z][\w.]*)', lambda m: f'#code:{m[1]}:{line(m[1], m[2])}', t)
 assert '{{' not in t
 lic = re.search(r'const v010Licence = `(.*?)`', src['compat_test.go'], re.S)[1]
-for k, v in {'DISPLAY': font('display.woff2'), 'BODY': font('body.woff2'), 'MONO': font('mono.woff2'),
+js = lambda v: json.dumps(v, ensure_ascii=False).replace('</', '<\\/')
+for k, v in {'STYLE': (G/'style.css').read_text(),  # first: it holds the places of the fonts
+             'DISPLAY': font('display.woff2'), 'BODY': font('body.woff2'), 'MONO': font('mono.woff2'),
              'RULES': (G/'rules.js').read_text(), 'APP': (G/'app.js').read_text(),
-             'DATA': json.dumps(data, ensure_ascii=False).replace('</', '<\\/'), 'LICENCE': json.dumps(json.loads(lic))}.items():
+             'DATA': js(data), 'CONTENT': js(content), 'LICENCE': js(json.loads(lic))}.items():
+    if t.count('/*%' + k + '%*/') != 1: raise SystemExit(f'{k} needs exactly one place in the page')
     t = t.replace('/*%' + k + '%*/', v)
 (G/'index.html').write_text(t)
 print(f"{len(files)} files, {data['total']} lines, {sum(len(f['segs']) for f in files)} notes, {len(t)//1024} KiB")

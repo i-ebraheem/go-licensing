@@ -1,0 +1,523 @@
+{
+ "lessons": [
+  {
+   "id": "read1",
+   "title": "The product",
+   "text": "What the module is and the values that describe one product.",
+   "files": [
+    "go.mod",
+    ".gitignore",
+    "product.go"
+   ],
+   "quiz": [
+    {
+     "q": "You change TrialSalt after selling the app. What happens?",
+     "options": [
+      "Nothing, it only affects new customers",
+      "Existing trial records fail their check",
+      "Old licence files stop opening"
+     ],
+     "answer": 1,
+     "why": "The seal on each stored trial was made with the old salt, so it no longer matches and the trial counts as edited. Licence files depend on other values."
+    },
+    {
+     "q": "Why does New stop the program when a value is blank?",
+     "options": [
+      "Go requires it",
+      "To save memory",
+      "It is a programming mistake, best found on day one"
+     ],
+     "answer": 2,
+     "why": "A blank salt would still seem to work. Stopping at once means the mistake never reaches a customer."
+    }
+   ]
+  },
+  {
+   "id": "read2",
+   "title": "The licence",
+   "text": "What is inside a licence, and how it is signed and checked.",
+   "files": [
+    "license.go"
+   ],
+   "quiz": [
+    {
+     "q": "A customer changes the company name in their file. What does Verify return?",
+     "options": [
+      "ErrSignature",
+      "ErrMalformed",
+      "ErrProduct"
+     ],
+     "answer": 0,
+     "why": "The file is still well-formed, but the signature was made for different bytes."
+    },
+    {
+     "q": "Which function must you never use to unlock something?",
+     "options": [
+      "Sign",
+      "Verify",
+      "Parse"
+     ],
+     "answer": 2,
+     "why": "Parse reads the file without checking the signature. It is only for showing what a file claims."
+    }
+   ]
+  },
+  {
+   "id": "read3",
+   "title": "The computer",
+   "text": "How one computer gets its own short code on each system.",
+   "files": [
+    "fingerprint.go",
+    "machine_linux.go",
+    "machine_windows.go",
+    "machine_darwin.go",
+    "machine_other.go"
+   ],
+   "quiz": [
+    {
+     "q": "A customer reads you their code in lower-case, without dashes. Does it work?",
+     "options": [
+      "Yes, it is cleaned up first",
+      "No, it must match exactly"
+     ],
+     "answer": 0,
+     "why": "NormalizeFingerprint makes it upper-case and drops everything that is not a letter or digit."
+    },
+    {
+     "q": "Two of your products run on the same PC. What do they show?",
+     "options": [
+      "The same fingerprint",
+      "Different fingerprints"
+     ],
+     "answer": 1,
+     "why": "Each product adds its own salt before hashing."
+    }
+   ]
+  },
+  {
+   "id": "read4",
+   "title": "The trial",
+   "text": "A start date that nobody can quietly edit.",
+   "files": [
+    "trial.go"
+   ],
+   "quiz": [
+    {
+     "q": "Someone moves the trial start date forward in the database. What happens?",
+     "options": [
+      "They get more days",
+      "The app deletes the record",
+      "The trial ends at once"
+     ],
+     "answer": 2,
+     "why": "The seal no longer matches the date, so the record counts as tampered with and the app becomes read-only."
+    }
+   ]
+  },
+  {
+   "id": "read5",
+   "title": "The verdict",
+   "text": "The heart of the project: from facts to one clear answer.",
+   "files": [
+    "status.go"
+   ],
+   "quiz": [
+    {
+     "q": "A subscription has expires_at 2026-06-30. What is the state on 30 June?",
+     "options": [
+      "licensed",
+      "expired",
+      "trial"
+     ],
+     "answer": 0,
+     "why": "The rule is \"today is after the expiry date\". The last day still belongs to the customer."
+    },
+    {
+     "q": "The licence is fine, but the clock is three days behind. What does the app do?",
+     "options": [
+      "It works as normal",
+      "It becomes read-only until the date is right",
+      "It switches to the trial"
+     ],
+     "answer": 1,
+     "why": "The state stays \"licensed\", but ClockBack is set and that makes any state read-only."
+    }
+   ]
+  },
+  {
+   "id": "read6",
+   "title": "The manager",
+   "text": "Connecting the rules to a real app with a database.",
+   "files": [
+    "manager.go"
+   ],
+   "quiz": [
+    {
+     "q": "A build contains a mistyped public key. What should happen?",
+     "options": [
+      "Licensing is switched off",
+      "The app runs a trial",
+      "NewManager returns an error and the app should not start"
+     ],
+     "answer": 2,
+     "why": "If a typing mistake switched licensing off, you would ship the app for free without noticing."
+    },
+    {
+     "q": "Why does Status release its lock before loading from the database?",
+     "options": [
+      "So slow database work does not block every other request",
+      "Because Go requires it",
+      "To save memory"
+     ],
+     "answer": 0,
+     "why": "The comment in the code says it: the store may have to wait for a connection."
+    }
+   ]
+  },
+  {
+   "id": "read7",
+   "title": "The seller's desk",
+   "text": "Keys, licence numbers and plans.",
+   "files": [
+    "seller/seller.go"
+   ],
+   "quiz": [
+    {
+     "q": "What does a lifetime licence limit?",
+     "options": [
+      "How long the app runs",
+      "Which app versions it covers",
+      "Nothing at all"
+     ],
+     "answer": 1,
+     "why": "It has no expiry date, but it only covers versions released up to its date."
+    }
+   ]
+  },
+  {
+   "id": "read8",
+   "title": "Asking online",
+   "text": "How an app fetches its licence with a code.",
+   "files": [
+    "online/online.go"
+   ],
+   "quiz": [
+    {
+     "q": "The internet is down when the app tries to renew. What should it do?",
+     "options": [
+      "Lock the app",
+      "Keep the current licence",
+      "Start a trial"
+     ],
+     "answer": 1,
+     "why": "ErrOffline says nothing about the licence. Only a clear refusal does."
+    }
+   ]
+  },
+  {
+   "id": "read9",
+   "title": "The licence server",
+   "text": "The seller's customer list and the server that answers apps.",
+   "files": [
+    "internal/filelock/filelock.go",
+    "internal/filelock/lock_unix.go",
+    "internal/filelock/lock_windows.go",
+    "internal/filelock/lock_other.go",
+    "server/registry.go",
+    "server/server.go"
+   ],
+   "quiz": [
+    {
+     "q": "A customer may use one computer and activates it twice. What happens?",
+     "options": [
+      "The second try is refused",
+      "It works both times"
+     ],
+     "answer": 1,
+     "why": "A computer that is already in the list is always accepted. Only new ones need a free place."
+    },
+    {
+     "q": "Why does save write a second file and rename it?",
+     "options": [
+      "So a crash never leaves half a list",
+      "To keep a backup",
+      "It is faster"
+     ],
+     "answer": 0,
+     "why": "A rename swaps the whole file in one step."
+    }
+   ]
+  },
+  {
+   "id": "read10",
+   "title": "The tests",
+   "text": "Proof that all of the above is true, and the best examples of how to use it.",
+   "files": [
+    "example_test.go",
+    "licensing_test.go",
+    "status_test.go",
+    "features_test.go",
+    "compat_test.go",
+    "manager_test.go",
+    "seller/seller_test.go",
+    "server/server_test.go"
+   ],
+   "quiz": [
+    {
+     "q": "You tidy up the code and TestRecordsOfV010 fails. What do you do?",
+     "options": [
+      "Update the values in the test",
+      "Delete the test",
+      "Undo or fix your change"
+     ],
+     "answer": 2,
+     "why": "Those values are like the ones customers already have. The code has to keep accepting them."
+    }
+   ]
+  },
+  {
+   "id": "read11",
+   "title": "The robot",
+   "text": "What runs automatically on every push.",
+   "files": [
+    ".github/workflows/ci.yml"
+   ],
+   "quiz": [
+    {
+     "q": "Does the robot run the tests on Windows?",
+     "options": [
+      "Yes",
+      "No, it only checks that the Windows code compiles"
+     ],
+     "answer": 1,
+     "why": "So a real Windows computer still has to be checked by a person."
+    }
+   ]
+  }
+ ],
+ "map": {
+  "app": [
+   {
+    "path": "manager.go",
+    "text": "connects rules to your app",
+    "job": "The part your app talks to. It starts the trial, activates licences, watches the clock and answers \"what may we do right now?\"."
+   },
+   {
+    "path": "machine_linux.go",
+    "text": "asks the system who it is",
+    "more": "and three more, one per system",
+    "job": "Each operating system keeps its own ID in a different place. There is one file for each system."
+   },
+   {
+    "path": "online/online.go",
+    "text": "fetches a licence by code",
+    "job": "Optional. Sends an activation code to the seller's server and gets a licence file back."
+   }
+  ],
+  "sell": [
+   {
+    "path": "seller/seller.go",
+    "text": "keys, numbers, plans",
+    "job": "Helpers for the tool that makes licences: key files, licence numbers and what each plan means."
+   },
+   {
+    "path": "server/registry.go",
+    "text": "the customer list",
+    "job": "The seller's customers in a JSON file, saved so carefully that nothing gets lost."
+   },
+   {
+    "path": "server/server.go",
+    "text": "answers apps online",
+    "job": "Optional. A small web server that gives each customer their licence."
+   },
+   {
+    "path": "internal/filelock/filelock.go",
+    "text": "one editor at a time",
+    "job": "Makes sure two programs never change the customer list at the same moment."
+   }
+  ],
+  "core": [
+   {
+    "path": "product.go",
+    "text": "describes one product",
+    "job": "The name, salts and periods of the product you sell. Everything else starts from here."
+   },
+   {
+    "path": "license.go",
+    "text": "signs and checks files",
+    "job": "What a licence contains, how it is signed and how a signature is checked."
+   },
+   {
+    "path": "fingerprint.go",
+    "text": "names a computer",
+    "job": "Turns a computer's ID into a short code that people can read out."
+   },
+   {
+    "path": "trial.go",
+    "text": "the sealed start date",
+    "job": "When the trial began, with a seal so the date can't be edited unnoticed."
+   },
+   {
+    "path": "status.go",
+    "text": "decides what is allowed",
+    "job": "The most important file. It takes all the facts and returns one answer."
+   }
+  ]
+ },
+ "life": [
+  {
+   "title": "The seller makes two keys",
+   "text": "This happens once. The private key stays with the seller and signs licences. The public key can only check them.",
+   "at": "seller/seller.go:CreateKey",
+   "scene": {}
+  },
+  {
+   "title": "The public key goes into the app",
+   "text": "It is built into every copy. It isn't secret, so it doesn't matter that customers have it.",
+   "at": "manager.go:Options.Keys",
+   "scene": {
+    "pub": 1
+   }
+  },
+  {
+   "title": "The customer starts the app: the trial begins",
+   "text": "The start date is saved with a seal. Everything works for 14 days in this example.",
+   "at": "manager.go:Manager.EnsureTrial",
+   "scene": {
+    "pub": 1,
+    "s": "trial"
+   }
+  },
+  {
+   "title": "The customer sends their computer's code",
+   "text": "They read it from the screen, over the phone or in a message. It says nothing private about the computer.",
+   "at": "fingerprint.go:Product.Fingerprint",
+   "scene": {
+    "pub": 1,
+    "s": "trial",
+    "fp": 1
+   }
+  },
+  {
+   "title": "The seller signs a licence",
+   "text": "Name, dates and the computer's code go in. The private key adds a signature.",
+   "at": "license.go:Product.Sign",
+   "scene": {
+    "pub": 1,
+    "s": "trial",
+    "fp": 1,
+    "env": 1
+   }
+  },
+  {
+   "title": "The licence travels to the customer",
+   "text": "By email, on a USB stick or through the licence server. The way doesn't matter, because the file protects itself.",
+   "at": "online/online.go:Client.Activate",
+   "scene": {
+    "pub": 1,
+    "s": "trial",
+    "env": 2
+   }
+  },
+  {
+   "title": "The app checks it and saves it",
+   "text": "Is the signature right? Is it for this computer? Is it newer than the one we have? Then it goes into the database.",
+   "at": "manager.go:Manager.Activate",
+   "scene": {
+    "pub": 1,
+    "s": "licensed",
+    "env": 3
+   }
+  },
+  {
+   "title": "Every hour, the app writes down the time",
+   "text": "If someone sets the clock back later, the app knows, because it has already seen a later time.",
+   "at": "manager.go:Manager.Touch",
+   "scene": {
+    "pub": 1,
+    "s": "licensed",
+    "env": 3,
+    "clock": 1
+   }
+  },
+  {
+   "title": "The subscription runs out",
+   "text": "The app becomes read-only. Nothing is deleted. Some days later only export and backup are left.",
+   "at": "status.go:Product.evaluate",
+   "scene": {
+    "pub": 1,
+    "s": "expired",
+    "env": 3,
+    "clock": 1
+   }
+  },
+  {
+   "title": "The customer pays, and a newer licence arrives",
+   "text": "It replaces the old one, and everything works again. An older file would be refused.",
+   "at": "manager.go:Manager.Activate",
+   "scene": {
+    "pub": 1,
+    "s": "licensed",
+    "env": 3,
+    "clock": 1
+   }
+  }
+ ],
+ "breaks": [
+  {
+   "title": "Take away the customer's last day",
+   "path": "status.go",
+   "from": "today > p.ExpiresAt",
+   "to": "today >= p.ExpiresAt",
+   "tests": [
+    "TestEvaluateLicence",
+    "TestExportOnlyStage"
+   ],
+   "why": "The tables contain the last day itself. A subscription that ends on 30 June must still work on 30 June."
+  },
+  {
+   "title": "Let the clock mark move backwards",
+   "path": "manager.go",
+   "from": "if now.After(r.LastSeen) {",
+   "to": "if true {",
+   "tests": [
+    "TestManagerClock"
+   ],
+   "why": "The mark would follow the clock back, and the trial could be stretched for ever."
+  },
+  {
+   "title": "Forget the product's label when signing",
+   "path": "license.go",
+   "from": "append([]byte(pr.cfg.SignContext), body...)",
+   "to": "append([]byte(nil), body...)",
+   "tests": [
+    "TestOtherProduct",
+    "TestRequireMachine",
+    "TestRecordsOfV010"
+   ],
+   "why": "Signatures would no longer be tied to one product, and licences already sold would stop working."
+  },
+  {
+   "title": "Leave out the fingerprint salt",
+   "path": "fingerprint.go",
+   "from": "pr.cfg.FingerprintSalt + id",
+   "to": "id",
+   "tests": [
+    "TestFingerprint",
+    "TestRecordsOfV010"
+   ],
+   "why": "Two products would share fingerprints, and every existing licence would name the wrong computer."
+  },
+  {
+   "title": "Remove the lock on the customer list",
+   "path": "server/registry.go",
+   "from": "\tunlock, err := filelock.Lock(r.Path + \".lock\")\n\tif err != nil {\n\t\treturn err\n\t}\n\tdefer unlock()\n",
+   "to": "",
+   "tests": [
+    "TestRegistryEditsAreNotLost"
+   ],
+   "why": "Twenty edits run at once. Without the lock, some overwrite each other and customers disappear.",
+   "how": "Delete everything from the `unlock, err :=` line to `defer unlock()`. Delete the `filelock` import too."
+  }
+ ]
+}

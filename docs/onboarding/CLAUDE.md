@@ -6,17 +6,20 @@ A guide for newcomers that explains every line of the module. `build.py` joins t
 ## Interface
 - `python3 docs/onboarding/build.py`: rebuilds `index.html`; takes no arguments. `[build.py:G]`
 - Notes format: `@ <path>` starts a file, then one `<first>-<last> | <title> | <text>` line per block, with optional `||go` and `||why` asides. `[build.py:notes]`
-- Page templates may embed source with `{{snip <path> <first> <last>}}`. `[build.py:snippet]`
+- In `template.html`, `{{snip <path> <Name>}}` embeds a whole declaration and `{{snip <path> <first> <last>}}` a range of lines. `[build.py:snippet]`
+- `#code:<path>:<Name>` links to a declaration, such as `#code:manager.go:Options.Keys`; names are functions, `Type.Method`, types, constants, variables, struct fields and interface methods. `[build.py:line]` `[build.py:members]`
+- `content.json`: the lessons with their quizzes, the map, the life of a licence and the exercises. `[build.py:content]`
 - `evaluate(i, cfg)`: the rules of `status.go` in JavaScript, for the playground. `[rules.js:evaluate]`
-- `LESSONS` and `PAGES`: the reading route and the pages. `[app.js:LESSONS]` `[app.js:PAGES]`
+- `LESSONS` and `PAGES`: the reading route, from `content.json`, and the pages. `[app.js:LESSONS]` `[app.js:PAGES]`
 
 ## Invariants
 - Never edit `index.html` by hand: every build overwrites it. `[build.py:t]`
 - Every file that git tracks outside `docs/` needs notes, except `README.md`, `LICENSE` and the `CLAUDE.md` files; otherwise the build stops. `[build.py:missing]`
 - The notes of a file must cover all its lines in order, without gaps. `[build.py:files]`
 - The embedded code must equal the source exactly; the build asserts it. `[build.py:code]`
-- The build does not check that the line numbers in `{{snip}}` and in the code links of `app.js` still point at the right code: check them when code moves. `[build.py:snippet]` `[app.js:LESSONS]`
-- A new source file also needs a place in `LESSONS`; the build does not check that. `[app.js:LESSONS]`
+- Pages name code by declaration, not by line number. The build stops when a name is gone or declared twice in the file, when the text of an exercise is not in the source exactly once, or when a test it names is gone. `[build.py:line]` `[build.py:content]`
+- The build does not check `{{snip}}` line ranges: use them only where no declaration fits. `[build.py:snippet]`
+- Every file with notes has exactly one place in the lessons of `content.json`; otherwise the build stops. `[build.py:route]`
 - `rules.js` mirrors `Product.Evaluate` by hand: change it together with `status.go`. No check in this repository compares the two. `[rules.js:evaluate]`
 - A build that passes proves the notes are complete, not that they are true: reread the notes and pages near a change. `[build.py:notes]`
 - `compat_test.go` must keep a `v010Licence` constant: the guide's sample licence is read from it, and the first lab holds the matching public key. `[build.py:lic]` `[app.js:PUB]`
