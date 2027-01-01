@@ -232,6 +232,9 @@ func TestRegistryEditsAreNotLost(t *testing.T) {
 	if l, _ := r.Load(); len(l) != 20 {
 		t.Fatal("a failed edit was saved")
 	}
+	if err := r.Edit(func(l *Customers) error { *l = append(*l, nil); return nil }); err == nil {
+		t.Error("saved a null customer, which Load refuses")
+	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(r.Path), ".customers-*")); len(left) != 0 {
 		t.Errorf("left behind: %v", left)
 	}

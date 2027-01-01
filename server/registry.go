@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/i-ebraheem/go-licensing"
@@ -84,16 +85,22 @@ func (r Registry) Load() (Customers, error) {
 	if err := json.Unmarshal(b, &l); err != nil {
 		return nil, fmt.Errorf("%s: %w", r.Path, err)
 	}
-	for i, c := range l {
-		if c == nil {
-			return nil, fmt.Errorf("%s: customer %d is null", r.Path, i+1)
-		}
+	if err := l.check(); err != nil {
+		return nil, fmt.Errorf("%s: %w", r.Path, err)
 	}
 	return l, nil
 }
 
+func (l Customers) check() error {
+	if i := slices.Index(l, nil); i >= 0 {
+		return fmt.Errorf("customer %d is null", i+1)
+	}
+	return nil
+}
+
 // Edit loads the list, calls edit and saves the result, while no other caller
-// or process can edit it. Nothing is saved when edit returns an error.
+// or process can edit it. Nothing is saved when edit returns an error. Fields
+// of the file that Customer does not have are dropped.
 func (r Registry) Edit(edit func(*Customers) error) error {
 	if r.Path == "" {
 		return errors.New("no customers file given")
@@ -110,10 +117,15 @@ func (r Registry) Edit(edit func(*Customers) error) error {
 	if err := edit(&l); err != nil {
 		return err
 	}
+	if err := l.check(); err != nil {
+		return err
+	}
 	return r.save(l)
 }
 
-// save replaces the file atomically: a crash never leaves half a list.
+// save replaces the file atomically: a crash never leaves half a list. The new
+// file and the lock keep the old file's owner and mode as far as the system
+// allows, so that a command run by another user does not lock the server out.
 func (r Registry) save(l Customers) error {
 	b, err := json.MarshalIndent(l, "", "  ")
 	if err != nil {
@@ -122,6 +134,9 @@ func (r Registry) save(l Customers) error {
 	tmp, err := os.CreateTemp(filepath.Dir(r.Path), ".customers-*") // mode 0600
 	if err != nil {
 		return err
+	}
+	if old, err := os.Stat(r.Path); err == nil {
+		shareAccess(tmp, r.Path+".lock", old)
 	}
 	_, err = tmp.Write(append(b, '\n'))
 	if err == nil {

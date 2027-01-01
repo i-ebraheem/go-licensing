@@ -33,15 +33,20 @@
 @ internal/filelock/lock_other.go
 1-12 | No lock available | On other systems it returns an error rather than pretending. ||why Pretending to lock would lose customers' data now and then. An honest error is noticed at once.
 @ server/registry.go
-1-15 | The seller's customer list | A simple JSON file instead of a database. For a small seller that is enough, and you can open it in any editor.
-16-33 | One customer | Their code, plan, paid-until date, how many computers they may use and which ones they have used so far. `Notes` stays with the seller. ||go `omitzero` leaves a time out of the JSON when it was never set.
-34-47 | Find by code | Cleans up the code the way fingerprints are cleaned, so lower-case letters and spaces are fine. A blank code never matches. ||go The list holds pointers (`[]*Customer`), so changing what you found changes the list itself.
-48-57 | Find by licence number | The same idea, but an exact match. Blank never matches here either.
-58-65 | Make an activation code | Ten random bytes become 16 characters in groups of four. That is 80 random bits, far too many to guess.
-66-69 | Registry: just a path | The path to the file. All the care is in the two functions below.
-70-93 | Load the list | A missing file means no customers yet. A damaged file is an error, and so is an empty (`null`) entry. ||why If a damaged file counted as empty, the next save would wipe out your customers.
-94-114 | Edit safely | Take the lock, load, change, save, release. If the change fails, nothing is saved. ||why The server may be registering a computer at the same moment you record a payment. The lock makes sure both survive.
-115-140 | Save without a half-written file | Write a temporary file, make sure it reached the disk, then rename it over the old one. If anything fails, the temporary file is removed. ||why Renaming swaps the whole file in one step. A power cut leaves either the old list or the new one, never half of each.
+1-16 | The seller's customer list | A simple JSON file instead of a database. For a small seller that is enough, and you can open it in any editor.
+17-34 | One customer | Their code, plan, paid-until date, how many computers they may use and which ones they have used so far. `Notes` stays with the seller. ||go `omitzero` leaves a time out of the JSON when it was never set.
+35-48 | Find by code | Cleans up the code the way fingerprints are cleaned, so lower-case letters and spaces are fine. A blank code never matches. ||go The list holds pointers (`[]*Customer`), so changing what you found changes the list itself.
+49-58 | Find by licence number | The same idea, but an exact match. Blank never matches here either.
+59-66 | Make an activation code | Ten random bytes become 16 characters in groups of four. That is 80 random bits, far too many to guess.
+67-70 | Registry: just a path | The path to the file. All the care is in the two functions below.
+71-99 | Load the list | A missing file means no customers yet. A damaged file is an error, and so is an empty (`null`) entry. ||why If a damaged file counted as empty, the next save would wipe out your customers.
+100-124 | Edit safely | Take the lock, load, change, save, release. If the change fails, or leaves an empty entry in the list, nothing is saved. ||why The server may be registering a computer at the same moment you record a payment. The lock makes sure both survive.
+125-155 | Save without a half-written file | Write a temporary file, make sure it reached the disk, then rename it over the old one. If anything fails, the temporary file is removed. `shareAccess` lets the new file keep the old one's owner. ||why Renaming swaps the whole file in one step. A power cut leaves either the old list or the new one, never half of each.
+@ server/access_unix.go
+1-20 | Give the file back to its owner | A renamed file belongs to whoever wrote it. If an administrator records a payment, the list would suddenly belong to the administrator, and the server couldn't open it. So the new file and the lock get the owner of the old file. ||go `syscall.O_NOFOLLOW` refuses to open a link. ||why The administrator may change any file. In a folder that others can write to, a link with the right name could point to something important.
+21-32 | Owner first, then permissions | Tries to set the owner and group, or at least the group. Only if that worked does it copy the permissions. It is a best effort: a failure here never stops the save.
+@ server/access_other.go
+1-9 | Nothing to do on Windows | There, a new file takes over the access rules of its folder.
 @ server/server.go
 1-21 | The seller's licence server | A small web server you run. It answers with ordinary signed licence files, so the app checks them exactly like emailed ones.
 22-38 | Every way to say no | Each reason has a short code and an HTTP status number. The comments explain when it happens. ||go A `map` looks things up: give it a `Reason`, get a number.
@@ -124,7 +129,11 @@
 128-166 | The guessing limit | Ten wrong codes block one address and nobody else. A made-up `X-Forwarded-For` from outside doesn't help. After ten minutes it works again.
 167-175 | Offline is not a refusal | No address, nobody listening, and a wrong page all count as offline.
 176-209 | Somebody else answered | When a server is down, the proxy in front of it may answer in its place, sometimes even in JSON. That is not a refusal, so it counts as offline. A customer who gives up waiting sees the same kind of error, with the real cause inside. ||why Treating a broken proxy as a "no" could take the licence away from someone who paid.
-210-238 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
+210-241 | No lost customers | Twenty edits at once, twenty customers saved. A failed edit saves nothing, and no temporary files are left behind.
+@ server/access_unix_test.go
+1-34 | Who may open the list | Saves a list and reads the owner and the permissions back from the system. A new list is for its creator only.
+35-48 | The owner stays | Changes the permissions, saves again and expects them to be kept, on the list and on the lock. When the administrator runs it, it also checks that the files go back to their owner.
+49-63 | A link gets nothing | Puts a link where the lock should be. The file it points to must keep its own permissions.
 @ .github/workflows/ci.yml
 1-19 | The robot that checks every push | On each push or pull request, GitHub starts a fresh Linux machine, downloads the code and installs the Go version named in `go.mod`. The robot may only read the repository.
 20-29 | Formatting and suspicious code | `gofmt` checks the layout. `go vet` looks for code that compiles but is probably wrong.

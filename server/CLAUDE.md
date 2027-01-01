@@ -36,9 +36,11 @@ The seller's licence server for online activation, and the customer list behind 
 - Change the list only through `Registry.Edit`, which holds the lock `<Path>.lock` while it loads, edits and saves. `[registry.go:Registry.Edit]`
 - When `edit` returns an error, nothing is saved. `[registry.go:Registry.Edit]`
 - Never call `Edit` inside `edit`: it blocks forever. `[registry.go:Registry.Edit]`
-- Run every process that edits the list as the same user: the lock file and each saved list have mode 0600 and belong to whoever created them. `[registry.go:Registry.save]` `[../internal/filelock/filelock.go:Lock]`
+- A saved list and its lock file keep the owner, group and mode of the list before, as far as the OS allows: root hands both back to their owner, and another user needs a shared group. A new list has mode 0600 and belongs to whoever creates it. Not on Windows, where files follow their folder. `[access_unix.go:shareAccess]` `[access_other.go:shareAccess]` `[registry.go:Registry.save]`
+- `shareAccess` works on open files and follows no link, because root may run it in a folder that another user can write to. `[access_unix.go:shareAccess]`
+- Saving drops the fields of the file that `Customer` does not have. `[registry.go:Registry.Edit]`
 - Saving is atomic: temporary file, sync, rename. `[registry.go:Registry.save]`
-- A missing file is an empty list; a damaged file or a null entry is an error, and so is a blank `Path`. `[registry.go:Registry.Load]`
+- A missing file is an empty list; a damaged file or a null entry is an error, and so is a blank `Path`. `Edit` does not save a null entry either. `[registry.go:Registry.Load]` `[registry.go:Customers.check]`
 - A blank code or licence ID never matches a customer. `[registry.go:Customers.ByCode]` `[registry.go:Customers.ByLicense]`
 - Only activation registers a machine, up to `Customer.Machines`. A registered machine can activate again without using another place, and a disabled customer is always refused. `[server.go:register]`
 - A machine stays registered when signing fails afterwards. `[server.go:Server.answer]`

@@ -224,6 +224,8 @@
     "internal/filelock/lock_windows.go",
     "internal/filelock/lock_other.go",
     "server/registry.go",
+    "server/access_unix.go",
+    "server/access_other.go",
     "server/server.go"
    ],
    "quiz": [
@@ -261,7 +263,8 @@
     "manager_test.go",
     "seller/seller_test.go",
     "internal/filelock/filelock_test.go",
-    "server/server_test.go"
+    "server/server_test.go",
+    "server/access_unix_test.go"
    ],
    "quiz": [
     {
