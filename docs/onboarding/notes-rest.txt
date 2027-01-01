@@ -70,15 +70,15 @@
 14-26 | Two example products | `app` accepts any licence. `bound` is the same product but insists on a named computer. ||go Because this file is in the same package, it can test private parts too.
 27-52 | Small helpers | `key(1)` always gives the same key, so tests repeat exactly. `rawFile` signs without the safety checks, to create files that `Sign` would refuse.
 53-74 | A half-filled Config must panic | Empties each field in turn and checks that `New` stops and names the field. ||go `recover()` inside a `defer` catches a panic. Tests like this are one of the few places you will see it.
-75-94 | Good keys and bad keys | A correct licence passes, also when the right key is second in the list. A wrong key, no key and a cut-off key all fail.
-95-111 | Change one word and it breaks | Swaps the company name inside a signed file and expects `ErrSignature`. Then it feeds in junk. You did the first part yourself in the tamper lab.
-112-137 | Licences don't cross products | Four files that each borrow some of another product's values. Every one is refused, for a specific reason. ||go A list of cases and one loop is called a table test. You will see this shape in most Go projects.
-138-160 | Sign refuses bad input | A bad date, no company, no fingerprint: each is caught before a file is ever made.
-161-178 | Tidy storage, no side effects | A sloppy fingerprint is stored neatly, and the caller's own list is left unchanged.
-179-200 | When a computer is required | The same unbound file is fine for one product and refused by the other. `Evaluate` refuses it too, in case someone skipped `Verify`.
-201-217 | Keys: blank or broken | Blank main key: licensing off. Blank extra key: skipped. Typing mistake: error. These are the three rules from `DecodeKeys`.
-218-238 | Fingerprints behave | Upper-case or lower-case gives the same code. Different computers and different products give different codes.
-239-247 | Every error has a code | Checks the short words the web page relies on, including for a wrapped error.
+75-94 | Good keys and bad keys | A correct licence passes, also when the right key is second in the list or an editor saved the file again. A wrong key, no key and a cut-off key all fail.
+95-117 | Change one word and it breaks | Swaps the company name inside a signed file and expects `ErrSignature`. Then it feeds in junk. You did the first part yourself in the tamper lab.
+118-143 | Licences don't cross products | Four files that each borrow some of another product's values. Every one is refused, for a specific reason. ||go A list of cases and one loop is called a table test. You will see this shape in most Go projects.
+144-171 | Sign refuses bad input | A bad date, no company, no fingerprint: each is caught before a file is ever made. So is a missing or cut-off signing key.
+172-189 | Tidy storage, no side effects | A sloppy fingerprint is stored neatly, and the caller's own list is left unchanged.
+190-211 | When a computer is required | The same unbound file is fine for one product and refused by the other. `Evaluate` refuses it too, in case someone skipped `Verify`.
+212-228 | Keys: blank or broken | Blank main key: licensing off. Blank extra key: skipped. Typing mistake: error. These are the three rules from `DecodeKeys`.
+229-249 | Fingerprints behave | Upper-case or lower-case gives the same code. Different computers and different products give different codes.
+250-258 | Every error has a code | Checks the short words the web page relies on, including for a wrapped error.
 @ status_test.go
 1-29 | The licence rules as a table | Each line is one situation: licence, date, app version, computer, and what should happen. Read the quoted names from top to bottom and you have the rules. ||why Look at the pairs: the last day and the day after. Most bugs hide at such edges.
 30-45 | Run the table | One loop checks every line. After it come two special cases: days left, and a licence for another PC during a trial.

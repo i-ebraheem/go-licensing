@@ -93,6 +93,12 @@ func TestSignVerify(t *testing.T) {
 		}
 	}
 
+	for _, text := range []string{"\ufeff" + string(data), " \r\n" + string(data) + "\n"} {
+		if _, err := app.Verify([]byte(text), pub); err != nil {
+			t.Errorf("saved again by an editor: %v", err)
+		}
+	}
+
 	var f File
 	if err := json.Unmarshal(data, &f); err != nil {
 		t.Fatal(err)
@@ -156,6 +162,11 @@ func TestSignRejectsBadPayload(t *testing.T) {
 	p.Product = "other"
 	if _, err := app.Sign(priv, p); err != ErrProduct {
 		t.Errorf("product: %v", err)
+	}
+	for _, k := range []ed25519.PrivateKey{nil, priv[:32]} {
+		if _, err := app.Sign(k, sample()); err == nil {
+			t.Errorf("signed with a key of %d bytes", len(k))
+		}
 	}
 }
 

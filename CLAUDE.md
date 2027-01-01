@@ -46,7 +46,8 @@ The application passes the text from `online.Client` to `Manager.Activate`; `onl
 - An empty `Features` list means every feature. `[license.go:Payload.HasFeature]`
 - Without a licence in effect, `Status.HasFeature` is true for every feature. `[status.go:Status.HasFeature]`
 - With `RequireMachine` off, a licence without fingerprints works on every machine, and `Sign` does not check the fingerprints it is given. `[product.go:Config.RequireMachine]` `[license.go:Payload.MatchesMachine]` `[license.go:Product.Validate]`
-- A licence file over 64 KiB is malformed. `[license.go:maxFileSize]`
+- A licence file over 64 KiB is malformed. Spaces and a byte order mark around the text are ignored. `[license.go:maxFileSize]` `[license.go:Product.parse]`
+- `Sign` returns an error for a private key of the wrong length. `[license.go:Product.Sign]`
 - The fingerprint is empty when the OS gives no machine ID. `[fingerprint.go:Product.Fingerprint]`
 - `Evaluate` reads no clock, store or machine ID: they all come in through `Input`. `[status.go:Input]` `[status.go:Product.Evaluate]`
 - Rules are judged at the later of `Now` and `LastSeen`; a clock more than `ClockSlack` behind makes any enabled state read-only. `[status.go:Product.Evaluate]`

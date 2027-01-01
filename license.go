@@ -1,6 +1,7 @@
 package licensing
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
@@ -151,6 +152,9 @@ func (pr *Product) signedBytes(body []byte) []byte {
 // Sign builds a licence file for p with the seller's private key. An empty
 // p.Product is filled in, and fingerprints are stored in canonical form.
 func (pr *Product) Sign(priv ed25519.PrivateKey, p Payload) ([]byte, error) {
+	if len(priv) != ed25519.PrivateKeySize {
+		return nil, errors.New("licensing: Sign needs an Ed25519 private key")
+	}
 	if p.Product == "" {
 		p.Product = pr.cfg.Name
 	}
@@ -185,8 +189,10 @@ func (pr *Product) parse(data []byte) (*File, []byte, *Payload, error) {
 	if len(data) > maxFileSize {
 		return nil, nil, nil, ErrMalformed
 	}
+	// Some Windows editors save a mark (BOM) in front of the text.
+	data = bytes.TrimPrefix(bytes.TrimSpace(data), []byte("\ufeff"))
 	var f File
-	if err := json.Unmarshal([]byte(strings.TrimSpace(string(data))), &f); err != nil {
+	if err := json.Unmarshal(data, &f); err != nil {
 		return nil, nil, nil, ErrMalformed
 	}
 	if f.Format != pr.cfg.Format || f.Payload == "" || f.Signature == "" {
